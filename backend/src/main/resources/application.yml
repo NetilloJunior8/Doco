@@ -74,8 +74,3 @@ app:
     stripe-webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
     frontend-success-url: ${FRONTEND_SUCCESS_URL:http://localhost:4200/checkout/success}
     frontend-cancel-url: ${FRONTEND_CANCEL_URL:http://localhost:4200/checkout/cancel}
-
-  keep-alive:
-    enabled: ${KEEP_ALIVE_ENABLED:false}
-    url: ${KEEP_ALIVE_URL:${RENDER_EXTERNAL_URL:https://doco-wrx6.onrender.com}/actuator/health}
-    interval-ms: ${KEEP_ALIVE_INTERVAL_MS:840000}

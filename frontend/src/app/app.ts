@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { DocoCartDrawerComponent } from './shared/components/doco-cart-drawer.component';
 import { DocoNavbarComponent } from './shared/components/doco-navbar.component';
 import { DocoQuickViewComponent } from './shared/components/doco-quick-view.component';
+import { DocoServerSleepOverlayComponent } from './shared/components/doco-server-sleep-overlay.component';
 
 @Component({
   selector: 'doco-root',
@@ -11,10 +12,12 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
     RouterOutlet,
     DocoNavbarComponent,
     DocoCartDrawerComponent,
-    DocoQuickViewComponent
+    DocoQuickViewComponent,
+    DocoServerSleepOverlayComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <doco-server-sleep-overlay />
     <doco-navbar />
     <main class="main-stage">
       <router-outlet />
