@@ -21,3 +21,5 @@ services:
         generateValue: true
       - key: CAPTCHA_ENABLED
         value: "false"
+      - key: KEEP_ALIVE_ENABLED
+        value: "true"
