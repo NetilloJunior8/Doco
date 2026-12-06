@@ -175,7 +175,7 @@ import { ThemeService } from '../../core/services/theme.service';
   `,
   styles: [`
     .yeezy-nav {
-      position: sticky;
+      position: fixed;
       top: 0;
       left: 0;
       right: 0;

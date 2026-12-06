@@ -29,10 +29,8 @@ import { DocoServerSleepOverlayComponent } from './shared/components/doco-server
     :host {
       display: flex;
       flex-direction: column;
-      min-height: 100vh;
+      min-height: 100dvh;
       width: 100%;
-      max-width: 100vw;
-      overflow-x: clip;
       background: var(--bg-void);
       color: var(--text-bone);
     }
@@ -40,8 +38,7 @@ import { DocoServerSleepOverlayComponent } from './shared/components/doco-server
     .main-stage {
       flex: 1;
       width: 100%;
-      max-width: 100vw;
-      overflow-x: clip;
+      padding-top: 48px;
       display: flex;
       flex-direction: column;
     }

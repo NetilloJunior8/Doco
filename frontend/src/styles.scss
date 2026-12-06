@@ -68,16 +68,15 @@ html {
   scroll-behavior: smooth;
   text-rendering: optimizeLegibility;
   width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
+  overscroll-behavior-y: none;
 }
 
 body {
   margin: 0;
   padding: 0;
   width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
   position: relative;
   background-color: var(--bg-void);
   color: var(--text-bone);

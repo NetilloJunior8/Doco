@@ -206,7 +206,8 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       align-items: center;
       justify-content: center;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
       box-sizing: border-box;
       padding: 1.5rem;
       user-select: none;
@@ -250,7 +251,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       cursor: pointer;
       display: inline-block;
       transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.4, 1), opacity 0.18s ease;
-      padding: 1rem;
+      padding: 1.25rem;
     }
 
     .intro-logo-trigger:hover {
@@ -260,7 +261,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
 
     .intro-logo-img {
       width: 100%;
-      max-width: 420px;
+      max-width: 240px;
       height: auto;
       object-fit: contain;
       display: block;
@@ -269,7 +270,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
 
     @media (max-width: 600px) {
       .intro-logo-img {
-        max-width: 280px;
+        max-width: 180px;
       }
     }
 
@@ -297,12 +298,11 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     .yeezy-stage {
       width: 100%;
       max-width: 100%;
-      overflow-x: hidden;
-      min-height: calc(100vh - 48px);
+      min-height: calc(100dvh - 48px);
       display: flex;
       flex-direction: column;
       box-sizing: border-box;
-      padding: 1.5rem clamp(1rem, 3.5vw, 3.5rem) 2rem;
+      padding: 1.5rem clamp(1rem, 3.5vw, 3.5rem) calc(2rem + env(safe-area-inset-bottom, 0px));
     }
 
     /* EXACT YEEZY 6-COLUMN GRID */

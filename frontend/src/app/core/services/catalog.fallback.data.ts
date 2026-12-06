@@ -70,7 +70,20 @@ export const FALLBACK_BRANDS: Brand[] = [
   { id: 8, name: 'Misfits', slug: 'misfits', originCountry: 'US', featured: false },
   { id: 9, name: 'West Coast Choppers', slug: 'west-coast-choppers', originCountry: 'US', featured: true },
   { id: 10, name: 'Fox Racing', slug: 'fox-racing', originCountry: 'US', featured: false },
-  { id: 11, name: 'Versace', slug: 'versace', originCountry: 'IT', featured: true }
+  { id: 11, name: 'Versace', slug: 'versace', originCountry: 'IT', featured: true },
+  { id: 12, name: 'Von Dutch', slug: 'von-dutch', originCountry: 'US', featured: true },
+  { id: 13, name: 'Ecko Unltd.', slug: 'ecko-unltd', originCountry: 'US', featured: true },
+  { id: 14, name: 'Umbro', slug: 'umbro', originCountry: 'UK', featured: false },
+  { id: 15, name: 'Cookies', slug: 'cookies', originCountry: 'US', featured: true },
+  { id: 16, name: 'CDG PLAY', slug: 'cdg-play', originCountry: 'JP', featured: true },
+  { id: 17, name: 'Puma', slug: 'puma', originCountry: 'DE', featured: false },
+  { id: 18, name: 'True Religion', slug: 'true-religion', originCountry: 'US', featured: true },
+  { id: 19, name: "Levi's", slug: 'levis', originCountry: 'US', featured: true },
+  { id: 20, name: 'Vans', slug: 'vans', originCountry: 'US', featured: false },
+  { id: 21, name: 'Jordan', slug: 'jordan', originCountry: 'US', featured: true },
+  { id: 22, name: 'Affliction', slug: 'affliction', originCountry: 'US', featured: true },
+  { id: 23, name: 'Polo Ralph Lauren', slug: 'polo-ralph-lauren', originCountry: 'US', featured: true },
+  { id: 24, name: 'Scarface', slug: 'scarface', originCountry: 'US', featured: false }
 ];
 
 export const FALLBACK_PRODUCTS: ProductDetail[] = [
@@ -431,51 +444,6 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
     ]
   },
   {
-    id: 17,
-    sku: 'TS-017',
-    title: 'West Coast Choppers Charcoal Iron Cross & Flames Tee',
-    slug: 'west-coast-choppers-charcoal-iron-cross-and-flames-tee-ts-017',
-    description: 'Playera gris carbon Jesse James WCC con Iron Cross en relieve frontal, fuego y motocicleta chopper en espalda.',
-    priceMxn: 1400,
-    compareAtPriceMxn: 1750,
-    sizeLabel: 'XL',
-    measurements: 'Pecho 61cm · Largo 76cm · Hombro 54cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[0],
-    brand: FALLBACK_BRANDS[8],
-    images: [
-      { imageUrl: '/assets/archive/img_5920_cutout.webp', altText: 'Frente West Coast Choppers Charcoal Iron Cross', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5925_cutout.webp', altText: 'Espalda Chopper Flames & Jesse James', sortOrder: 1, primaryImage: false },
-      { imageUrl: '/assets/archive/img_5923_cutout.webp', altText: 'Detalle serigrafía moto chopper', sortOrder: 2, primaryImage: false }
-    ]
-  },
-  {
-    id: 18,
-    sku: 'TS-018',
-    title: 'West Coast Choppers Black Archival Logo Biker Tee',
-    slug: 'west-coast-choppers-black-archival-logo-biker-tee-ts-018',
-    description: 'Playera negra WCC con emblema Iron Cross blanco serigrafiado al frente y logo clasico en la espalda.',
-    priceMxn: 1350,
-    compareAtPriceMxn: 1650,
-    sizeLabel: 'L',
-    measurements: 'Pecho 58cm · Largo 74cm · Hombro 52cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[0],
-    brand: FALLBACK_BRANDS[8],
-    images: [
-      { imageUrl: '/assets/archive/img_5926_cutout.webp', altText: 'Frente West Coast Choppers Archival Logo', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5928_cutout.webp', altText: 'Espalda West Coast Choppers Biker Logo', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
     id: 19,
     sku: 'TS-019',
     title: 'Harley-Davidson Yosemite Sam Feeling Lucky Looney Tunes White Tee',
@@ -500,30 +468,258 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
   },
 
   // ==========================================
-  // SUDADERAS & CREWNECKS (S-001 a S-002)
+  // NUEVAS PLAYERAS GRAFICAS (TS-020 a TS-030)
   // ==========================================
   {
-    id: 20,
-    sku: 'S-001',
-    title: 'Nike Vintage Red Classic Swoosh Crewneck Sweatshirt',
-    slug: 'nike-vintage-red-classic-swoosh-crewneck-sweatshirt-s-001',
-    description: 'Sudadera cuello redondo Nike felpa roja vintage con Swoosh clasico blanco bordado en pecho y acanalado en puños.',
-    priceMxn: 1650,
-    compareAtPriceMxn: 2000,
+    id: 31,
+    sku: 'TS-020',
+    title: 'Von Dutch Creations Unlimited Vintage Red Graphic Tee',
+    slug: 'von-dutch-creations-unlimited-vintage-red-tee-ts-020',
+    description: 'Playera roja vintage Von Dutch Creations Unlimited con escudo crest frontal en contraste crema y etiqueta original.',
+    priceMxn: 1350,
+    compareAtPriceMxn: 1700,
     sizeLabel: 'L',
-    measurements: 'Pecho 62cm · Largo 72cm · Manga 63cm',
-    styleEra: 'VINTAGE',
+    measurements: 'Pecho 56cm · Largo 73cm · Hombro 50cm',
+    styleEra: 'Y2K',
     conditionGrade: 'MINT_9_10',
     stock: 1,
-    dropTag: 'DROP #01',
+    dropTag: 'DROP #02',
     featured: true,
-    category: FALLBACK_CATEGORIES[3],
-    brand: FALLBACK_BRANDS[6],
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[11],
     images: [
-      { imageUrl: '/assets/archive/img_5902_cutout.webp', altText: 'Frente Nike Vintage Red Swoosh Crewneck', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5901_cutout.webp', altText: 'Detalle Swoosh blanco y etiqueta Nike', sortOrder: 1, primaryImage: false }
+      { imageUrl: '/assets/archive/ropa2_ts020_front_cutout.webp', altText: 'Frente Von Dutch Creations Unlimited Red Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts020_detail_cutout.webp', altText: 'Detalle cuello y gráfico Von Dutch', sortOrder: 1, primaryImage: false }
     ]
   },
+  {
+    id: 32,
+    sku: 'TS-021',
+    title: 'Umbro Tribal Y2K Black Graphic Tee',
+    slug: 'umbro-tribal-y2k-black-graphic-tee-ts-021',
+    description: 'Playera negra Umbro estilo Y2K con cortes tribales plata en costados y hombros, nueva con etiqueta colgante.',
+    priceMxn: 1250,
+    compareAtPriceMxn: 1550,
+    sizeLabel: 'M',
+    measurements: 'Pecho 55cm · Largo 71cm · Hombro 49cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[13],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts021_front_cutout.webp', altText: 'Frente Umbro Tribal Y2K Black Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts021_detail_cutout.webp', altText: 'Detalle etiqueta y logo Umbro', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 33,
+    sku: 'TS-022',
+    title: 'Ecko Unltd. White Graffiti Tag Archival Tee',
+    slug: 'ecko-unltd-white-graffiti-tag-archival-tee-ts-022',
+    description: 'Playera blanca Ecko Unltd. con tipografía graffiti gris al frente y diseño UNLTD completo en espalda.',
+    priceMxn: 1250,
+    compareAtPriceMxn: 1550,
+    sizeLabel: 'XL',
+    measurements: 'Pecho 60cm · Largo 75cm · Hombro 53cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[12],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts022_front_cutout.webp', altText: 'Frente Ecko Unltd. White Graffiti Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts022_back_cutout.webp', altText: 'Espalda Ecko Unltd. Graffiti', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 34,
+    sku: 'TS-023',
+    title: 'Cookies International Collage Charcoal Graphic Tee',
+    slug: 'cookies-international-collage-charcoal-tee-ts-023',
+    description: 'Playera gris carbón lavado Cookies International con collage psicodélico multicolor al frente.',
+    priceMxn: 1200,
+    compareAtPriceMxn: 1500,
+    sizeLabel: 'L',
+    measurements: 'Pecho 57cm · Largo 73cm · Hombro 51cm',
+    styleEra: 'STREETWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[14],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts023_front_cutout.webp', altText: 'Frente Cookies International Charcoal Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts023_detail_cutout.webp', altText: 'Detalle estampado Cookies International', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 35,
+    sku: 'TS-024',
+    title: 'Cookies Girls Do Cookies Sky Blue Graphic Tee',
+    slug: 'cookies-girls-do-cookies-sky-blue-tee-ts-024',
+    description: 'Playera azul cielo Cookies con ilustración anime retro y tipografía Girls Do Cookies en azul marino.',
+    priceMxn: 1200,
+    compareAtPriceMxn: 1500,
+    sizeLabel: 'L',
+    measurements: 'Pecho 56cm · Largo 72cm · Hombro 50cm',
+    styleEra: 'STREETWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[14],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts024_front_cutout.webp', altText: 'Frente Cookies Sky Blue Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts024_detail_cutout.webp', altText: 'Detalle cuello y gráfico Cookies', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 36,
+    sku: 'TS-025',
+    title: 'Comme des Garcons PLAY Red Heart Minimalist White Tee',
+    slug: 'comme-des-garcons-play-red-heart-white-tee-ts-025',
+    description: 'Playera blanca Comme des Garcons PLAY con parche bordado de corazón rojo en pecho y etiqueta original.',
+    priceMxn: 1850,
+    compareAtPriceMxn: 2300,
+    sizeLabel: 'L',
+    measurements: 'Pecho 54cm · Largo 71cm · Hombro 48cm',
+    styleEra: 'ARCHIVE',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[15],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts025_front_cutout.webp', altText: 'Frente Comme des Garcons PLAY White Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts025_detail_cutout.webp', altText: 'Detalle etiqueta PLAY y corazón bordado', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 37,
+    sku: 'TS-026',
+    title: 'West Coast Choppers Gold & Red Iron Cross Snakes Black Tee',
+    slug: 'west-coast-choppers-gold-red-iron-cross-snakes-tee-ts-026',
+    description: 'Playera negra West Coast Choppers con cruz Iron Cross amarilla/roja al frente y serpientes en la espalda.',
+    priceMxn: 1400,
+    compareAtPriceMxn: 1750,
+    sizeLabel: 'XL',
+    measurements: 'Pecho 60cm · Largo 75cm · Hombro 53cm',
+    styleEra: 'WORKWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[8],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts026_front_cutout.webp', altText: 'Frente WCC Gold & Red Iron Cross Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts026_back_cutout.webp', altText: 'Espalda WCC Serpientes y Cruz', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_ts026_detail_cutout.webp', altText: 'Detalle cuello y pecho WCC', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 38,
+    sku: 'TS-027',
+    title: 'Misfits Classic Logo & Back Fiend Skull Black Tee',
+    slug: 'misfits-classic-logo-back-fiend-skull-black-tee-ts-027',
+    description: 'Playera negra Misfits con tipografía clásica al frente y Fiend Skull gigante en la espalda.',
+    priceMxn: 1250,
+    compareAtPriceMxn: 1550,
+    sizeLabel: 'M',
+    measurements: 'Pecho 54cm · Largo 71cm · Hombro 48cm',
+    styleEra: 'STREETWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[7],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts027_front_cutout.webp', altText: 'Frente Misfits Classic Logo Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts027_back_cutout.webp', altText: 'Espalda Misfits Fiend Skull', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_ts027_detail_cutout.webp', altText: 'Detalle cuello y estampado Misfits', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 39,
+    sku: 'TS-028',
+    title: 'Cookies Blue Camo Box Script Black Tee',
+    slug: 'cookies-blue-camo-box-script-black-tee-ts-028',
+    description: 'Playera negra Cookies SF con tipografía clásica en relleno camo azul al frente.',
+    priceMxn: 1150,
+    compareAtPriceMxn: 1450,
+    sizeLabel: 'L',
+    measurements: 'Pecho 57cm · Largo 73cm · Hombro 51cm',
+    styleEra: 'STREETWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[14],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts028_front_cutout.webp', altText: 'Frente Cookies Blue Camo Black Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts028_detail_cutout.webp', altText: 'Detalle cuello y logo Cookies', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 40,
+    sku: 'TS-029',
+    title: 'Ecko Unltd. White Tribal Flames & Dragon Tee',
+    slug: 'ecko-unltd-white-tribal-flames-dragon-tee-ts-029',
+    description: 'Playera blanca Ecko Unltd. con aplicaciones y flamas tribales al frente y dragón en la espalda.',
+    priceMxn: 1350,
+    compareAtPriceMxn: 1700,
+    sizeLabel: 'L',
+    measurements: 'Pecho 58cm · Largo 74cm · Hombro 52cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[12],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts029_front_cutout.webp', altText: 'Frente Ecko Unltd. White Tribal Flames Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts029_back_cutout.webp', altText: 'Espalda Ecko Unltd. Dragon & Flames', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_ts029_detail_cutout.webp', altText: 'Detalle pecho Ecko Unltd.', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 41,
+    sku: 'TS-030',
+    title: 'Scarface Tony Montana Classic Logo Black Boxy Tee',
+    slug: 'scarface-tony-montana-classic-logo-black-tee-ts-030',
+    description: 'Playera negra corte boxy Scarface con logotipo rojo/blanco al frente y retrato clásico de Tony Montana en espalda.',
+    priceMxn: 1400,
+    compareAtPriceMxn: 1750,
+    sizeLabel: 'XL',
+    measurements: 'Pecho 62cm · Largo 72cm · Hombro 55cm',
+    styleEra: 'STREETWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[0],
+    brand: FALLBACK_BRANDS[23],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_ts030_front_cutout.webp', altText: 'Frente Scarface Classic Logo Black Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_ts030_back_cutout.webp', altText: 'Espalda Scarface Tony Montana', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_ts030_detail_cutout.webp', altText: 'Detalle cuello y logo Scarface', sortOrder: 2, primaryImage: false }
+    ]
+  },
+
+  // ==========================================
+  // SUDADERAS & HOODIES (S-002 a S-008)
+  // ==========================================
   {
     id: 21,
     sku: 'S-002',
@@ -544,6 +740,147 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
     images: [
       { imageUrl: '/assets/archive/img_5853_cutout.webp', altText: 'Frente Gianni Versace Green Tropical Crewneck', sortOrder: 0, primaryImage: true },
       { imageUrl: '/assets/archive/img_5854_cutout.webp', altText: 'Detalle bordado firma y cuello Versace', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 42,
+    sku: 'S-003',
+    title: 'Puma Worldwide Panther & Flames Sleeve Black Hoodie',
+    slug: 'puma-worldwide-panther-flames-sleeve-black-hoodie-s-003',
+    description: 'Sudadera negra Puma Worldwide con logotipo frontal bordado, flamas rojas en mangas y pantera gráfica en la espalda.',
+    priceMxn: 1750,
+    compareAtPriceMxn: 2200,
+    sizeLabel: 'L',
+    measurements: 'Pecho 62cm · Largo 72cm · Manga 63cm',
+    styleEra: 'STREETWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[3],
+    brand: FALLBACK_BRANDS[16],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_s003_front_cutout.webp', altText: 'Frente Puma Worldwide Flames Hoodie', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_s003_back_cutout.webp', altText: 'Espalda Puma Worldwide Pantera', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s003_detail_cutout.webp', altText: 'Detalle pecho y etiqueta Puma', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 43,
+    sku: 'S-004',
+    title: 'Ed Hardy Los Angeles Tiger & DEH Red Hoodie',
+    slug: 'ed-hardy-los-angeles-tiger-deh-red-hoodie-s-004',
+    description: 'Sudadera roja Don Ed Hardy con tigre frontal, tipografía Los Angeles en manga y letras DEH en la espalda.',
+    priceMxn: 2100,
+    compareAtPriceMxn: 2600,
+    sizeLabel: 'L',
+    measurements: 'Pecho 61cm · Largo 73cm · Manga 64cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[3],
+    brand: FALLBACK_BRANDS[0],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_s004_front_cutout.webp', altText: 'Frente Ed Hardy Red Tiger Hoodie', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_s004_back_cutout.webp', altText: 'Espalda Ed Hardy DEH Red Hoodie', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s004_detail_cutout.webp', altText: 'Detalle tigre y manga Los Angeles', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 44,
+    sku: 'S-005',
+    title: 'True Religion Brand Jeans Heather Gray Zip Hoodie',
+    slug: 'true-religion-brand-jeans-heather-gray-zip-hoodie-s-005',
+    description: 'Sudadera con cierre True Religion tono gris jaspe con herradura bordada en pecho y gráfico Buda clásico en espalda.',
+    priceMxn: 1950,
+    compareAtPriceMxn: 2450,
+    sizeLabel: 'L',
+    measurements: 'Pecho 60cm · Largo 72cm · Manga 63cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[3],
+    brand: FALLBACK_BRANDS[17],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_s005_front_cutout.webp', altText: 'Frente True Religion Gray Zip Hoodie', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_s005_back_cutout.webp', altText: 'Espalda True Religion Buda Classic', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s005_detail_cutout.webp', altText: 'Detalle etiqueta y herradura True Religion', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 45,
+    sku: 'S-006',
+    title: 'Ed Hardy Cream Dragon & Love Kills Slowly Hoodie',
+    slug: 'ed-hardy-cream-dragon-love-kills-slowly-hoodie-s-006',
+    description: 'Sudadera crema Don Ed Hardy con dragón oriental completo al frente, manga Love Kills Slowly y monograma DEH en espalda.',
+    priceMxn: 2150,
+    compareAtPriceMxn: 2700,
+    sizeLabel: 'L',
+    measurements: 'Pecho 61cm · Largo 73cm · Manga 64cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[3],
+    brand: FALLBACK_BRANDS[0],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_s006_front_cutout.webp', altText: 'Frente Ed Hardy Cream Dragon Hoodie', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_s006_back_cutout.webp', altText: 'Espalda Ed Hardy DEH Cream Hoodie', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s006_detail1_cutout.webp', altText: 'Detalle manga Love Kills Slowly', sortOrder: 2, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s006_detail2_cutout.webp', altText: 'Detalle cuello y etiqueta Ed Hardy', sortOrder: 3, primaryImage: false }
+    ]
+  },
+  {
+    id: 46,
+    sku: 'S-007',
+    title: 'West Coast Choppers Black Flames & Iron Cross Hoodie',
+    slug: 'west-coast-choppers-black-flames-iron-cross-hoodie-s-007',
+    description: 'Sudadera negra West Coast Choppers Long Beach CA con flamas rojas en mangas, cruz Iron Cross frontal y espalda completa.',
+    priceMxn: 2050,
+    compareAtPriceMxn: 2550,
+    sizeLabel: 'XL',
+    measurements: 'Pecho 64cm · Largo 75cm · Manga 65cm',
+    styleEra: 'WORKWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[3],
+    brand: FALLBACK_BRANDS[8],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_s007_front_cutout.webp', altText: 'Frente WCC Black Flames Hoodie', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_s007_back_cutout.webp', altText: 'Espalda WCC Long Beach CA Flames', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s007_detail1_cutout.webp', altText: 'Detalle manga flamas rojas WCC', sortOrder: 2, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s007_detail2_cutout.webp', altText: 'Detalle pecho Iron Cross WCC', sortOrder: 3, primaryImage: false }
+    ]
+  },
+  {
+    id: 47,
+    sku: 'S-008',
+    title: 'West Coast Choppers White Iron Cross Sleeves Hoodie',
+    slug: 'west-coast-choppers-white-iron-cross-sleeves-hoodie-s-008',
+    description: 'Sudadera blanca West Coast Choppers Long Beach CA con cruces Iron Cross seriadas en ambas mangas y estampado negro contrastado.',
+    priceMxn: 2050,
+    compareAtPriceMxn: 2550,
+    sizeLabel: 'XL',
+    measurements: 'Pecho 64cm · Largo 75cm · Manga 65cm',
+    styleEra: 'WORKWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[3],
+    brand: FALLBACK_BRANDS[8],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_s008_front_cutout.webp', altText: 'Frente WCC White Hoodie', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_s008_back_cutout.webp', altText: 'Espalda WCC Long Beach CA White', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s008_detail1_cutout.webp', altText: 'Detalle manga cruces Iron Cross', sortOrder: 2, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_s008_detail2_cutout.webp', altText: 'Detalle pecho Iron Cross WCC', sortOrder: 3, primaryImage: false }
     ]
   },
 
@@ -682,9 +1019,99 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
       { imageUrl: '/assets/archive/img_5939_cutout.webp', altText: 'Detalle etiqueta autenticidad WCC', sortOrder: 2, primaryImage: false }
     ]
   },
+  {
+    id: 48,
+    sku: 'SH-007',
+    title: 'OTW by Vans Rust Orange Utility Work Shirt',
+    slug: 'otw-by-vans-rust-orange-utility-work-shirt-sh-007',
+    description: 'Camisa utilitaria OTW by Vans color naranja óxido con costuras frontales verticales reforzadas y etiqueta tejida.',
+    priceMxn: 1450,
+    compareAtPriceMxn: 1850,
+    sizeLabel: 'M',
+    measurements: 'Pecho 56cm · Largo 73cm · Hombro 49cm',
+    styleEra: 'WORKWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[1],
+    brand: FALLBACK_BRANDS[19],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_sh007_front_cutout.webp', altText: 'Frente OTW by Vans Orange Shirt', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_sh007_detail_cutout.webp', altText: 'Detalle etiqueta OTW by Vans', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 49,
+    sku: 'SH-008',
+    title: 'Jordan Twenty3 Deloris Flight School Olive Long-Sleeve Polo',
+    slug: 'jordan-twenty3-deloris-flight-school-olive-polo-sh-008',
+    description: 'Polo rugby manga larga Jordan Flight School color verde olivo con cuello blanco en contraste y parches Twenty3 bordados.',
+    priceMxn: 1650,
+    compareAtPriceMxn: 2100,
+    sizeLabel: 'L',
+    measurements: 'Pecho 59cm · Largo 75cm · Manga 64cm',
+    styleEra: 'STREETWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[1],
+    brand: FALLBACK_BRANDS[20],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_sh008_front_cutout.webp', altText: 'Frente Jordan Twenty3 Olive Polo', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_sh008_detail_cutout.webp', altText: 'Detalle cuello y bordados Jordan Flight School', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 50,
+    sku: 'SH-009',
+    title: 'Affliction Motor Co. Bleached Denim Winged Button-Up',
+    slug: 'affliction-motor-co-bleached-denim-button-up-sh-009',
+    description: 'Camisa de mezclilla deslavada Affliction Motor Co. con bordado frontal en bolsillo y gráfico alado completo en espalda.',
+    priceMxn: 1750,
+    compareAtPriceMxn: 2200,
+    sizeLabel: 'L',
+    measurements: 'Pecho 58cm · Largo 75cm · Hombro 51cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[1],
+    brand: FALLBACK_BRANDS[21],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_sh009_front_cutout.webp', altText: 'Frente Affliction Bleached Denim Shirt', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_sh009_back_cutout.webp', altText: 'Espalda Affliction Motor Co.', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_sh009_detail_cutout.webp', altText: 'Detalle bordado Affliction pecho', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 51,
+    sku: 'SH-010',
+    title: 'Harley-Davidson Charcoal Tribal Workwear Garage Shirt',
+    slug: 'harley-davidson-charcoal-tribal-garage-shirt-sh-010',
+    description: 'Camisa mecánica gris carbón Harley-Davidson con bordado frontal, mangas tribales y escudo tribal completo en espalda.',
+    priceMxn: 1750,
+    compareAtPriceMxn: 2200,
+    sizeLabel: 'XL',
+    measurements: 'Pecho 63cm · Largo 78cm · Hombro 54cm',
+    styleEra: 'WORKWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[1],
+    brand: FALLBACK_BRANDS[4],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_sh010_front_cutout.webp', altText: 'Frente Harley-Davidson Charcoal Garage Shirt', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_sh010_back_cutout.webp', altText: 'Espalda Harley-Davidson Tribal', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_sh010_detail_cutout.webp', altText: 'Detalle cuello y bolsillo Harley-Davidson', sortOrder: 2, primaryImage: false }
+    ]
+  },
 
   // ==========================================
-  // OUTERWEAR & CHAMARRAS (JK-001 a JK-002)
+  // OUTERWEAR & CHAMARRAS (JK-001 a JK-005)
   // ==========================================
   {
     id: 28,
@@ -730,9 +1157,77 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
       { imageUrl: '/assets/archive/img_5936_cutout.webp', altText: 'Espalda WCC Motorcycle Co Heavy Canvas', sortOrder: 1, primaryImage: false }
     ]
   },
+  {
+    id: 52,
+    sku: 'JK-003',
+    title: 'Vintage Cuero Legitimo Brown Leather Bomber Jacket',
+    slug: 'vintage-cuero-legitimo-brown-leather-bomber-jacket-jk-003',
+    description: 'Chamarra bomber vintage de piel genuina café oscuro con múltiples bolsillos cargo frontales, forro interior y placa metálica Cuero Legítimo.',
+    priceMxn: 2950,
+    compareAtPriceMxn: 3700,
+    sizeLabel: 'L',
+    measurements: 'Pecho 63cm · Largo 69cm · Manga 63cm',
+    styleEra: 'VINTAGE',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[2],
+    brand: FALLBACK_BRANDS[4],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_jk003_front_cutout.webp', altText: 'Frente Chamarra de Piel Café Bomber', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_jk003_detail_cutout.webp', altText: 'Detalle placa Cuero Legítimo y forro', sortOrder: 1, primaryImage: false }
+    ]
+  },
+  {
+    id: 53,
+    sku: 'JK-004',
+    title: "Levi's Work To Be Done Hooded Denim Canvas Jacket",
+    slug: 'levis-work-to-be-done-hooded-denim-jacket-jk-004',
+    description: "Chamarra de mezclilla con capucha Levi's Workwear estilo Detroit con parche Work To Be Done y etiqueta de piel interior.",
+    priceMxn: 2550,
+    compareAtPriceMxn: 3150,
+    sizeLabel: 'L',
+    measurements: 'Pecho 64cm · Largo 71cm · Manga 64cm',
+    styleEra: 'WORKWEAR',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[2],
+    brand: FALLBACK_BRANDS[18],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_jk004_front_cutout.webp', altText: "Frente Levi's Hooded Denim Work Jacket", sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_jk004_detail1_cutout.webp', altText: 'Detalle parche Work To Be Done', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_jk004_detail2_cutout.webp', altText: "Detalle etiqueta piel Levi Strauss & Co.", sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 54,
+    sku: 'JK-005',
+    title: 'Polo by Ralph Lauren White Zip Harrington Jacket',
+    slug: 'polo-by-ralph-lauren-white-zip-harrington-jacket-jk-005',
+    description: 'Chamarra Harrington clásica Polo by Ralph Lauren en algodón blanco marfil con cierre metálico y pony bordado en pecho.',
+    priceMxn: 2350,
+    compareAtPriceMxn: 2900,
+    sizeLabel: 'L',
+    measurements: 'Pecho 61cm · Largo 68cm · Manga 63cm',
+    styleEra: 'VINTAGE',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[2],
+    brand: FALLBACK_BRANDS[22],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_jk005_front_cutout.webp', altText: 'Frente Polo Ralph Lauren White Zip Jacket', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_jk005_detail1_cutout.webp', altText: 'Detalle cuello y etiqueta Polo by Ralph Lauren', sortOrder: 1, primaryImage: false },
+      { imageUrl: '/assets/archive/ropa2_jk005_detail2_cutout.webp', altText: 'Detalle bordado pony Polo Ralph Lauren', sortOrder: 2, primaryImage: false }
+    ]
+  },
 
   // ==========================================
-  // SIN MANGAS & MUSCLE (TT-001)
+  // SIN MANGAS & MUSCLE (TT-001 a TT-002)
   // ==========================================
   {
     id: 30,
@@ -755,6 +1250,28 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
       { imageUrl: '/assets/archive/img_5528_2_cutout.webp', altText: 'Frente SAD BOYZ Dragon Roses Muscle Tee', sortOrder: 0, primaryImage: true },
       { imageUrl: '/assets/archive/img_5531_2_cutout.webp', altText: 'Espalda SAD BOYZ Dragon Roses Tipografia', sortOrder: 1, primaryImage: false },
       { imageUrl: '/assets/archive/img_5529_2_cutout.webp', altText: 'Detalle serigrafía dragon y rosas', sortOrder: 2, primaryImage: false }
+    ]
+  },
+  {
+    id: 55,
+    sku: 'TT-002',
+    title: 'Ecko Unltd. Charcoal Tribal Sleeveless Muscle Tee',
+    slug: 'ecko-unltd-charcoal-tribal-sleeveless-muscle-tee-tt-002',
+    description: 'Playera sin mangas gris carbón Ecko Unltd. con gráfico tribal negro al frente y logo del rinoceronte.',
+    priceMxn: 1150,
+    compareAtPriceMxn: 1450,
+    sizeLabel: 'M',
+    measurements: 'Pecho 53cm · Largo 71cm · Sisa 28cm',
+    styleEra: 'Y2K',
+    conditionGrade: 'MINT_9_10',
+    stock: 1,
+    dropTag: 'DROP #02',
+    featured: true,
+    category: FALLBACK_CATEGORIES[4],
+    brand: FALLBACK_BRANDS[12],
+    images: [
+      { imageUrl: '/assets/archive/ropa2_tt002_front_cutout.webp', altText: 'Frente Ecko Unltd. Charcoal Sleeveless Tee', sortOrder: 0, primaryImage: true },
+      { imageUrl: '/assets/archive/ropa2_tt002_detail_cutout.webp', altText: 'Detalle etiqueta Ecko Unltd. y gráfico', sortOrder: 1, primaryImage: false }
     ]
   }
 ];
