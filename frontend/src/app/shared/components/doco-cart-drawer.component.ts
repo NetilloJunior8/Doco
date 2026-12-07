@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { CartService } from '../../core/services/cart.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
 
@@ -111,6 +111,37 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
                 <span class="summary-k">COTIZACIÓN:</span>
                 <span class="summary-v">DIRECTA VÍA WHATSAPP</span>
               </div>
+            </div>
+
+            <!-- Origin Country Selector: Mexico vs Otro Pais -->
+            <div class="origin-box">
+              <span class="origin-label">UBICACIÓN DEL PEDIDO:</span>
+              <div class="origin-pills">
+                <button
+                  type="button"
+                  class="origin-pill"
+                  [class.is-active]="isMexico()"
+                  (click)="isMexico.set(true)"
+                >
+                  MÉXICO
+                </button>
+                <button
+                  type="button"
+                  class="origin-pill"
+                  [class.is-active]="!isMexico()"
+                  (click)="isMexico.set(false)"
+                >
+                  OTRO PAÍS
+                </button>
+              </div>
+              <input
+                type="text"
+                class="origin-input font-mono"
+                [value]="countryOrRegion()"
+                (input)="onLocationInput($event)"
+                [placeholder]="isMexico() ? 'Ciudad / Estado (ej. Culiacán, CDMX...)' : 'País y Ciudad (ej. USA, España...)'"
+                maxlength="80"
+              />
             </div>
 
             <!-- Solid Monochrome Yeezy Button -->
@@ -456,6 +487,58 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
       text-transform: uppercase;
     }
 
+    .origin-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .origin-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+    }
+
+    .origin-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+    }
+
+    .origin-pill {
+      cursor: pointer;
+      padding: 0.48rem 0.6rem;
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      transition: all 0.15s ease;
+    }
+
+    .origin-pill.is-active {
+      background: var(--text-bone);
+      color: var(--bg-void);
+      border-color: var(--text-bone);
+    }
+
+    .origin-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.55rem 0.7rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-bone);
+      font-size: 0.72rem;
+      outline: none;
+    }
+
+    .origin-input:focus {
+      border-color: var(--text-bone);
+    }
+
     @keyframes slide-in {
       from { transform: translateX(100%); }
       to { transform: translateX(0); }
@@ -471,8 +554,31 @@ export class DocoCartDrawerComponent {
   protected readonly cart = inject(CartService);
   protected readonly whatsapp = inject(WhatsAppService);
 
+  protected readonly isMexico = signal(true);
+  protected readonly countryOrRegion = signal('');
+
+  protected onLocationInput(event: Event): void {
+    const target = event.target as HTMLInputElement;
+    this.countryOrRegion.set(target?.value ?? '');
+  }
+
   protected orderViaWhatsApp(): void {
-    const url = this.whatsapp.generateCartCheckoutUrl(this.cart.items());
+    const url = this.whatsapp.generateCartCheckoutUrl(
+      this.cart.items(),
+      0,
+      0,
+      0,
+      {
+        name: '',
+        phone: '',
+        city: '',
+        state: '',
+        postalCode: '',
+        address: '',
+        isMexico: this.isMexico(),
+        countryOrRegion: this.countryOrRegion()
+      }
+    );
     this.whatsapp.openUrl(url);
     this.cart.closeDrawer();
   }

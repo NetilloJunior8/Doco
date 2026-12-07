@@ -5,12 +5,15 @@ import {
   inject,
   signal
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ProductSummary } from '../../core/models/catalog.models';
 import { ArchiveViewService } from '../../core/services/archive-view.service';
+import { AuthService } from '../../core/services/auth.service';
 import {
   FALLBACK_PRODUCTS,
   toProductSummary
 } from '../../core/services/catalog.fallback.data';
+import { CustomCatalogService } from '../../core/services/custom-catalog.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
@@ -19,7 +22,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
 @Component({
   selector: 'doco-home-page',
   standalone: true,
-  imports: [DocoProductCardComponent],
+  imports: [RouterLink, DocoProductCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- CINEMATIC INTRO PORTAL (CLICK ON DOCO LOGO TO ENTER) -->
@@ -90,6 +93,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
           <button type="button" class="foot-link" (click)="openWhatsApp()">WHATSAPP</button>
           <button type="button" class="foot-link" (click)="openTerms()">TERMS</button>
           <button type="button" class="foot-link" (click)="openPrivacy()">PRIVACY</button>
+          <a [routerLink]="auth.isAdmin() ? '/admin' : '/auth'" class="foot-link">ADMIN</a>
           <span class="foot-static">CULIACÁN, SINALOA</span>
         </div>
       </footer>
@@ -567,20 +571,27 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
 })
 export class HomePageComponent {
   readonly archiveView = inject(ArchiveViewService);
+  readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
+  private readonly customCatalog = inject(CustomCatalogService);
   private readonly soundFx = inject(SoundFxService);
   private readonly whatsapp = inject(WhatsAppService);
 
   readonly introLeaving = signal(false);
   readonly modalOpen = signal<'care' | 'terms' | 'privacy' | null>(null);
 
-  private readonly allSummaries: ProductSummary[] = FALLBACK_PRODUCTS.map(toProductSummary);
+  private readonly fallbackSummaries: ProductSummary[] = FALLBACK_PRODUCTS.map(toProductSummary);
+
+  readonly allSummaries = computed(() => [
+    ...this.customCatalog.customProducts().map(toProductSummary),
+    ...this.fallbackSummaries
+  ]);
 
   readonly filteredProducts = computed(() => {
-    let list = this.allSummaries;
+    let list = this.allSummaries();
     const cat = this.archiveView.selectedCategory();
     const brand = this.archiveView.selectedBrand();
-    const q = this.archiveView.searchQuery().trim().toLowerCase();
+    const rawQ = this.archiveView.searchQuery().trim();
 
     if (cat) {
       list = list.filter((p) => p.categorySlug.toLowerCase() === cat.toLowerCase());
@@ -588,14 +599,33 @@ export class HomePageComponent {
     if (brand) {
       list = list.filter((p) => p.brandSlug.toLowerCase() === brand.toLowerCase());
     }
-    if (q) {
-      list = list.filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.sku.toLowerCase().includes(q) ||
-          p.brandName.toLowerCase().includes(q) ||
-          p.categoryName.toLowerCase().includes(q)
-      );
+    if (rawQ) {
+      const norm = (s: string) =>
+        s
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+      const q = norm(rawQ);
+      const qCompact = q.replace(/[-\s]/g, '');
+
+      list = list.filter((p) => {
+        const title = norm(p.title);
+        const sku = norm(p.sku);
+        const skuCompact = sku.replace(/[-\s]/g, '');
+        const brandName = norm(p.brandName);
+        const catName = norm(p.categoryName);
+        const era = norm(p.styleEra);
+        const size = norm(p.sizeLabel);
+        return (
+          title.includes(q) ||
+          sku.includes(q) ||
+          skuCompact.includes(qCompact) ||
+          brandName.includes(q) ||
+          catName.includes(q) ||
+          era.includes(q) ||
+          size === q
+        );
+      });
     }
     return list;
   });

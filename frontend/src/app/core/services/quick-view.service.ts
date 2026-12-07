@@ -1,11 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { ProductDetail, ProductSummary } from '../models/catalog.models';
 import { getFallbackProductBySlug } from './catalog.fallback.data';
+import { CustomCatalogService } from './custom-catalog.service';
 import { SoundFxService } from './sound-fx.service';
 
 @Injectable({ providedIn: 'root' })
 export class QuickViewService {
   private readonly soundFx = inject(SoundFxService);
+  private readonly customCatalog = inject(CustomCatalogService);
 
   readonly isOpen = signal(false);
   readonly summary = signal<ProductSummary | null>(null);
@@ -42,7 +44,8 @@ export class QuickViewService {
     } else {
       const sum = product as ProductSummary;
       this.summary.set(sum);
-      const found = getFallbackProductBySlug(sum.slug);
+      const found =
+        this.customCatalog.findBySlug(sum.slug) || getFallbackProductBySlug(sum.slug);
       this.detail.set(found || null);
     }
     this.isOpen.set(true);

@@ -12,6 +12,8 @@ export interface CustomerShippingInfo {
   address: string;
   notes?: string;
   orderNumber?: string;
+  isMexico?: boolean;
+  countryOrRegion?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -35,11 +37,20 @@ export class WhatsAppService {
     lines.push(`*CONSULTA THEDOCOO ARCHIVE // CULIACÁN, SIN*`);
     lines.push('----------------------------------------');
 
-    if (customer && customer.name.trim()) {
-      lines.push('*DATOS DE ENTREGA (CULIACÁN):*');
-      lines.push(`*Cliente:* ${customer.name.trim()}`);
-      if (customer.phone.trim()) lines.push(`*Tel:* ${customer.phone.trim()}`);
-      lines.push(`*Dirección:* ${customer.address.trim()}`);
+    if (customer) {
+      const originLabel =
+        customer.isMexico === false
+          ? 'Otro país (Envío Internacional)'
+          : 'México (Nacional / Culiacán)';
+      lines.push(`*ORIGEN DEL PEDIDO:* ${originLabel}`);
+      if (customer.countryOrRegion?.trim()) {
+        lines.push(`*Ciudad / País:* ${customer.countryOrRegion.trim()}`);
+      }
+      if (customer.name?.trim()) {
+        lines.push(`*Cliente:* ${customer.name.trim()}`);
+      }
+      if (customer.phone?.trim()) lines.push(`*Tel:* ${customer.phone.trim()}`);
+      if (customer.address?.trim()) lines.push(`*Dirección:* ${customer.address.trim()}`);
       if (customer.notes?.trim()) lines.push(`*Notas:* ${customer.notes.trim()}`);
       lines.push('----------------------------------------');
     }
@@ -53,7 +64,7 @@ export class WhatsAppService {
 
     lines.push('----------------------------------------');
     lines.push(
-      'Hola Thedocoo, me interesan estas piezas del archivo. ¿Cuál sería el precio y disponibilidad para apartar o entrega personal en Culiacán?'
+      'Hola Thedocoo, me interesan estas piezas del archivo. ¿Cuál sería el precio y disponibilidad para apartar o enviar?'
     );
 
     const message = lines.join('\n');
