@@ -166,7 +166,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 99990;
+      z-index: 100010;
       background: rgba(0, 0, 0, 0.75);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
@@ -182,7 +182,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
       top: 0;
       right: 0;
       bottom: 0;
-      z-index: 99995;
+      z-index: 100015;
       width: min(440px, 100vw);
       background: var(--bg-void);
       border-left: 1px solid var(--border-strong);
