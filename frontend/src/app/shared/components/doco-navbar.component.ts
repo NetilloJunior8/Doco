@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ArchiveViewService } from '../../core/services/archive-view.service';
@@ -495,6 +495,13 @@ export class DocoNavbarComponent {
       this.archiveView.openIntro();
     } else if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  @HostListener('window:keydown.escape')
+  onEscapeKey(): void {
+    if (this.archiveView.isFilterOpen()) {
+      this.archiveView.closeFilters();
     }
   }
 }

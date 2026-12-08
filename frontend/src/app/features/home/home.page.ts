@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   computed,
   inject,
   signal
@@ -662,6 +663,13 @@ export class HomePageComponent {
 
   closeModal(): void {
     this.modalOpen.set(null);
+  }
+
+  @HostListener('window:keydown.escape')
+  onEscapeModal(): void {
+    if (this.modalOpen()) {
+      this.closeModal();
+    }
   }
 
   openWhatsApp(): void {
