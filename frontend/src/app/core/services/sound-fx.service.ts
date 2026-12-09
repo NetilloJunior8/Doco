@@ -3,17 +3,18 @@ import { Injectable, signal } from '@angular/core';
 const STORAGE_KEY = 'doco_fx_v1';
 
 /**
- * Lightweight tactile synthesizer using the native Web Audio API.
- * Enabled by default across Desktop, Android, and iOS Safari with
- * automatic first-gesture unlock so every visitor hears audio feedback.
+ * Tactile Web Audio synthesizer optimized for iOS Safari, Android Chrome, and Desktop.
+ * - Configures iOS 17+ AudioSession to 'playback' so sound works even with silent switch.
+ * - Unlocks and schedules oscillators synchronously inside the user-gesture stack.
+ * - Re-resumes AudioContext automatically after tab switches or screen lock.
  */
 @Injectable({ providedIn: 'root' })
 export class SoundFxService {
   private audioCtx: AudioContext | null = null;
-  private unlocked = false;
   readonly isEnabled = signal(this.loadPreference());
 
   constructor() {
+    this.configureIosAudioSession();
     this.registerGlobalUnlock();
   }
 
@@ -34,70 +35,54 @@ export class SoundFxService {
 
   playClick(): void {
     if (!this.isEnabled()) return;
+    const ctx = this.prepareContextSync();
+    if (!ctx) return;
+
     try {
-      const ctx = this.getAudioContext();
-      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
 
-      const startPlay = () => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const now = ctx.currentTime;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(800, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.045);
 
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(800, now);
-        osc.frequency.exponentialRampToValueAtTime(140, now + 0.045);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
 
-        gain.gain.setValueAtTime(0.09, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
 
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(now);
-        osc.stop(now + 0.05);
-      };
-
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(startPlay).catch(() => {});
-      } else {
-        startPlay();
-      }
+      osc.start(now);
+      osc.stop(now + 0.05);
     } catch {
-      // Audio autoplay policy fallback
+      // Ignore autoplay errors before first gesture
     }
   }
 
   playChime(): void {
     if (!this.isEnabled()) return;
+    const ctx = this.prepareContextSync();
+    if (!ctx) return;
+
     try {
-      const ctx = this.getAudioContext();
-      if (!ctx) return;
+      const now = ctx.currentTime;
+      [587.33, 880, 1174.66].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
 
-      const startPlay = () => {
-        const now = ctx.currentTime;
-        [587.33, 880, 1174.66].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.05);
 
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+        gain.gain.setValueAtTime(0.08, now + idx * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.05 + 0.22);
 
-          gain.gain.setValueAtTime(0.07, now + idx * 0.05);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.05 + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
 
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-
-          osc.start(now + idx * 0.05);
-          osc.stop(now + idx * 0.05 + 0.23);
-        });
-      };
-
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(startPlay).catch(() => {});
-      } else {
-        startPlay();
-      }
+        osc.start(now + idx * 0.05);
+        osc.stop(now + idx * 0.05 + 0.23);
+      });
     } catch {
       // Silently catch
     }
@@ -105,70 +90,83 @@ export class SoundFxService {
 
   playVault(): void {
     if (!this.isEnabled()) return;
+    const ctx = this.prepareContextSync();
+    if (!ctx) return;
+
     try {
-      const ctx = this.getAudioContext();
-      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
 
-      const startPlay = () => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const now = ctx.currentTime;
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
 
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(160, now);
-        osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
-        gain.gain.setValueAtTime(0.09, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
 
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(now);
-        osc.stop(now + 0.13);
-      };
-
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(startPlay).catch(() => {});
-      } else {
-        startPlay();
-      }
+      osc.start(now);
+      osc.stop(now + 0.13);
     } catch {
       // Silently catch
     }
   }
 
+  private configureIosAudioSession(): void {
+    if (typeof navigator === 'undefined') return;
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) {
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      // Not supported on non-iOS browsers
+    }
+  }
+
   private registerGlobalUnlock(): void {
     if (typeof window === 'undefined') return;
-    const onFirstGesture = () => {
+    const onGesture = () => {
       this.unlockAudio();
-      if (this.unlocked) {
-        window.removeEventListener('touchstart', onFirstGesture, true);
-        window.removeEventListener('pointerdown', onFirstGesture, true);
-        window.removeEventListener('click', onFirstGesture, true);
-        window.removeEventListener('keydown', onFirstGesture, true);
-      }
     };
-    window.addEventListener('touchstart', onFirstGesture, { capture: true, passive: true });
-    window.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
-    window.addEventListener('click', onFirstGesture, { capture: true, passive: true });
-    window.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+    window.addEventListener('touchend', onGesture, { capture: true, passive: true });
+    window.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    window.addEventListener('click', onGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onGesture, { capture: true, passive: true });
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.audioCtx?.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+      });
+    }
+  }
+
+  private prepareContextSync(): AudioContext | null {
+    const ctx = this.getAudioContext();
+    if (!ctx) return null;
+    this.configureIosAudioSession();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
   }
 
   private unlockAudio(): void {
-    const ctx = this.getAudioContext();
+    const ctx = this.prepareContextSync();
     if (!ctx) return;
     try {
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
-      }
-      // Silent 1-sample buffer unlocks iOS Safari Web Audio on first user gesture
+      // Silent 1-sample buffer unlocks iOS Safari Web Audio synchronously inside gesture
       const buffer = ctx.createBuffer(1, 1, 22050);
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
       source.start(0);
-      this.unlocked = true;
     } catch {
       // ignore unlock errors
     }
@@ -191,7 +189,6 @@ export class SoundFxService {
     if (typeof localStorage === 'undefined') return true;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      // Default ON for all visitors unless explicitly turned off
       return saved === null ? true : saved !== 'false';
     } catch {
       return true;

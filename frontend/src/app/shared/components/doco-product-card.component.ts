@@ -17,6 +17,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
   template: `
     <article
       class="yeezy-item"
+      [class.is-out-of-stock]="product().stock === 0"
       (click)="handleClick()"
       role="button"
       tabindex="0"
@@ -45,15 +46,14 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
         } @else {
           <div class="yeezy-item__fallback font-mono">THEDOCOO</div>
         }
-
-        @if (product().stock === 0) {
-          <div class="yeezy-item__soldout font-mono">SOLD OUT</div>
-        }
       </div>
 
       <!-- CENTERED MONOSPACE SKU (YEEZY STYLE: WJ-02 / DOCO-01) -->
       <div class="yeezy-item__label font-mono">
         <span class="yeezy-sku">{{ yeezySku() }}</span>
+        @if (product().stock === 0) {
+          <span class="yeezy-soldout-tag">AGOTADO</span>
+        }
       </div>
     </article>
   `,
@@ -75,6 +75,15 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
 
     .yeezy-item:hover {
       transform: translateY(-2px);
+    }
+
+    .yeezy-item.is-out-of-stock .yeezy-item__img {
+      filter: grayscale(100%) opacity(0.42);
+    }
+
+    .yeezy-item.is-out-of-stock .yeezy-sku {
+      text-decoration: line-through;
+      color: var(--text-dim);
     }
 
     .yeezy-item__stage {
@@ -130,19 +139,6 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       letter-spacing: 0.12em;
     }
 
-    .yeezy-item__soldout {
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.7);
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.75rem;
-      letter-spacing: 0.14em;
-      z-index: 5;
-    }
-
     /* CENTERED MONOSPACE CODE (EXACT YEEZY REFERENCE: BD-10, WJ-02) */
     .yeezy-item__label {
       margin-top: 0.85rem;
@@ -159,6 +155,12 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
     .yeezy-sku {
       font-weight: 500;
       color: var(--text-bone);
+    }
+
+    .yeezy-soldout-tag {
+      font-size: 0.58rem;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
     }
   `]
 })

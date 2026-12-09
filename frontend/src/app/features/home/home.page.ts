@@ -581,12 +581,9 @@ export class HomePageComponent {
   readonly introLeaving = signal(false);
   readonly modalOpen = signal<'care' | 'terms' | 'privacy' | null>(null);
 
-  private readonly fallbackSummaries: ProductSummary[] = FALLBACK_PRODUCTS.map(toProductSummary);
-
-  readonly allSummaries = computed(() => [
-    ...this.customCatalog.customProducts().map(toProductSummary),
-    ...this.fallbackSummaries
-  ]);
+  readonly allSummaries = computed(() =>
+    this.customCatalog.allEffectiveProducts().map(toProductSummary)
+  );
 
   readonly filteredProducts = computed(() => {
     let list = this.allSummaries();

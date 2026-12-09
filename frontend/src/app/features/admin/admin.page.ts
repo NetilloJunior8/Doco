@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -16,6 +16,15 @@ import { CheckoutService } from '../../core/services/checkout.service';
 import { CustomCatalogService } from '../../core/services/custom-catalog.service';
 import { DocoSectionHeaderComponent } from '../../shared/components/doco-section-header.component';
 
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif'
+]);
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+
 @Component({
   selector: 'doco-admin-page',
   standalone: true,
@@ -26,7 +35,7 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
       <div class="admin-topbar">
         <doco-section-header
           eyebrow="CONSOLA DEL DUEÑO // THEDOCOO"
-          title="SUBIR PRENDAS AL CATÁLOGO"
+          title="INVENTARIO, FOTOS, STOCK Y PRECIOS"
         />
         <div class="admin-top-actions font-mono">
           <a routerLink="/" class="top-btn">VER CATÁLOGO →</a>
@@ -35,30 +44,36 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
       </div>
 
       <form class="admin-card" (ngSubmit)="createPiece()">
+        <h2 class="section-sub font-mono">+ AGREGAR NUEVA PRENDA</h2>
+
         <div class="grid-2">
           <label class="font-mono">
             <span>SKU ÚNICO (EJ. TS-031, S-009, SH-011)</span>
-            <input type="text" [(ngModel)]="sku" name="sku" placeholder="TS-031" required />
+            <input type="text" [(ngModel)]="sku" name="sku" placeholder="TS-031" maxlength="24" required />
           </label>
           <label class="font-mono">
             <span>TÍTULO DE LA PIEZA</span>
-            <input type="text" [(ngModel)]="title" name="title" placeholder="Playera Vintage..." required />
+            <input type="text" [(ngModel)]="title" name="title" placeholder="Playera Vintage..." maxlength="150" required />
           </label>
         </div>
 
         <label class="font-mono">
           <span>DESCRIPCIÓN</span>
-          <textarea [(ngModel)]="description" name="description" rows="2" placeholder="Detalles de la prenda, estado, gráficos..." required></textarea>
+          <textarea [(ngModel)]="description" name="description" rows="2" placeholder="Detalles de la prenda, estado, gráficos..." maxlength="500" required></textarea>
         </label>
 
-        <div class="grid-3">
+        <div class="grid-4">
+          <label class="font-mono">
+            <span>PRECIO MXN</span>
+            <input type="number" [(ngModel)]="priceMxn" name="priceMxn" min="0" required />
+          </label>
           <label class="font-mono">
             <span>TALLA</span>
-            <input type="text" [(ngModel)]="sizeLabel" name="sizeLabel" placeholder="L / XL / M" required />
+            <input type="text" [(ngModel)]="sizeLabel" name="sizeLabel" placeholder="L / XL / M" maxlength="16" required />
           </label>
           <label class="font-mono">
             <span>MEDIDAS (OPCIONAL)</span>
-            <input type="text" [(ngModel)]="measurements" name="measurements" placeholder="Pecho 58cm · Largo 74cm" />
+            <input type="text" [(ngModel)]="measurements" name="measurements" placeholder="Pecho 58cm · Largo 74cm" maxlength="100" />
           </label>
           <label class="font-mono">
             <span>STOCK</span>
@@ -108,7 +123,7 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
         <div class="upload-box font-mono">
           <span class="upload-title">FOTOS DE LA PRENDA (1: FRENTE, 2: ESPALDA, 3+: DETALLE)</span>
           <label class="file-picker">
-            <input type="file" accept="image/*" multiple (change)="onFilesSelected($event)" />
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple (change)="onFilesSelected($event)" />
             <span>+ SELECCIONAR FOTOS DESDE CELULAR O PC</span>
           </label>
 
@@ -160,10 +175,78 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
           </div>
         </div>
       }
+
+      <!-- ALL PRODUCTS STOCK & PRICE MANAGER -->
+      <div class="inventory-section font-mono">
+        <div class="inv-header">
+          <div>
+            <h3>STOCK Y PRECIOS DE TODAS LAS PRENDAS ({{ filteredInventory().length }})</h3>
+            <p class="inv-sub">Si pones Stock = 0, la prenda se muestra en gris con nombre tachado en el catálogo.</p>
+          </div>
+          <input
+            type="search"
+            class="inv-search"
+            [ngModel]="inventoryFilter()"
+            (ngModelChange)="inventoryFilter.set($event)"
+            placeholder="Filtrar SKU o nombre..."
+          />
+        </div>
+
+        @if (inventoryFeedback()) {
+          <p class="feedback">{{ inventoryFeedback() }}</p>
+        }
+
+        <div class="inv-list">
+          @for (item of filteredInventory(); track item.sku) {
+            <div class="inv-row" [class.is-zero]="item.stock === 0">
+              <img [src]="item.images[0]?.imageUrl" [alt]="item.sku" class="inv-thumb" />
+              <div class="inv-meta">
+                <strong class="inv-sku">{{ item.sku }}</strong>
+                <span class="inv-title">{{ item.title }}</span>
+              </div>
+
+              <div class="inv-controls">
+                <label class="mini-field">
+                  <span>STOCK</span>
+                  <input
+                    #stockInput
+                    type="number"
+                    min="0"
+                    [value]="item.stock"
+                  />
+                </label>
+                <label class="mini-field">
+                  <span>PRECIO MXN</span>
+                  <input
+                    #priceInput
+                    type="number"
+                    min="0"
+                    [value]="item.priceMxn"
+                  />
+                </label>
+                <button
+                  type="button"
+                  class="mini-btn"
+                  (click)="saveStockAndPrice(item.sku, stockInput.value, priceInput.value)"
+                >
+                  GUARDAR
+                </button>
+                <button
+                  type="button"
+                  class="mini-btn mini-btn--zero"
+                  (click)="toggleZeroStock(item.sku, item.stock, priceInput.value)"
+                >
+                  {{ item.stock === 0 ? 'ACTIVAR (1)' : 'AGOTAR (0)' }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
     </section>
   `,
   styles: [`
-    .admin-wrap { padding-top: 2.5rem; padding-bottom: 4rem; }
+    .admin-wrap { padding-top: 2.5rem; padding-bottom: 5rem; }
     .admin-topbar {
       display: flex;
       flex-wrap: wrap;
@@ -189,6 +272,12 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
       color: var(--text-muted);
       border-color: var(--border-subtle);
     }
+    .section-sub {
+      margin: 0 0 1.25rem;
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+      color: var(--text-bone);
+    }
     .admin-card {
       padding: 1.75rem;
       background: var(--bg-surface);
@@ -196,7 +285,6 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
       border-radius: var(--radius-card);
     }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
     label {
       display: flex;
@@ -285,27 +373,86 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
       font-size: 0.8rem;
       letter-spacing: 0.1em;
     }
-    .custom-list {
+    .custom-list,
+    .inventory-section {
       margin-top: 2.5rem;
       border-top: 1px solid var(--border-subtle);
       padding-top: 1.5rem;
     }
-    .custom-list h3 {
-      font-size: 0.8rem;
+    .custom-list h3,
+    .inventory-section h3 {
+      font-size: 0.84rem;
       letter-spacing: 0.1em;
+      margin: 0 0 0.35rem;
+    }
+    .inv-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
       margin-bottom: 1rem;
     }
-    .custom-grid { display: flex; flex-direction: column; gap: 0.65rem; }
-    .custom-row {
+    .inv-sub {
+      margin: 0;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .inv-search {
+      min-width: 240px;
+      padding: 0.55rem 0.75rem;
+    }
+    .custom-grid,
+    .inv-list { display: flex; flex-direction: column; gap: 0.65rem; }
+    .custom-row,
+    .inv-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.85rem;
-      padding: 0.65rem;
+      padding: 0.75rem;
       border: 1px solid var(--border-subtle);
       background: var(--bg-surface);
     }
-    .custom-thumb { width: 48px; height: 48px; object-fit: contain; }
-    .custom-info { flex: 1; display: flex; flex-direction: column; font-size: 0.74rem; }
+    .inv-row.is-zero .inv-thumb { filter: grayscale(100%) opacity(0.45); }
+    .inv-row.is-zero .inv-sku,
+    .inv-row.is-zero .inv-title { text-decoration: line-through; color: var(--text-dim); }
+    .custom-thumb,
+    .inv-thumb { width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; }
+    .custom-info,
+    .inv-meta { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.74rem; }
+    .inv-title { color: var(--text-muted); font-size: 0.68rem; }
+    .inv-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 0.5rem;
+    }
+    .mini-field {
+      margin: 0;
+      gap: 0.2rem;
+      font-size: 0.6rem;
+    }
+    .mini-field input {
+      width: 82px;
+      padding: 0.42rem 0.5rem;
+      font-size: 0.75rem;
+    }
+    .mini-btn {
+      cursor: pointer;
+      padding: 0.48rem 0.75rem;
+      background: var(--text-bone);
+      color: var(--bg-void);
+      border: 1px solid var(--text-bone);
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    .mini-btn--zero {
+      background: transparent;
+      color: var(--text-muted);
+      border-color: var(--border-strong);
+    }
     .del-btn {
       background: transparent;
       border: none;
@@ -314,7 +461,8 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
       cursor: pointer;
     }
     @media (max-width: 760px) {
-      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+      .inv-search { width: 100%; }
     }
   `]
 })
@@ -330,10 +478,22 @@ export class AdminPageComponent implements OnInit {
   protected readonly uploadedImages = signal<string[]>([]);
   protected readonly saving = signal(false);
   protected readonly feedback = signal('');
+  protected readonly inventoryFilter = signal('');
+  protected readonly inventoryFeedback = signal('');
+
+  protected readonly filteredInventory = computed(() => {
+    const q = this.inventoryFilter().trim().toLowerCase();
+    const list = this.customCatalog.allEffectiveProducts();
+    if (!q) return list;
+    return list.filter(
+      (p) => p.sku.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)
+    );
+  });
 
   protected sku = '';
   protected title = '';
   protected description = '';
+  protected priceMxn = 1450;
   protected sizeLabel = 'L';
   protected measurements = 'Verificadas por Thedocoo';
   protected stock = 1;
@@ -365,6 +525,14 @@ export class AdminPageComponent implements OnInit {
 
     const compressed: string[] = [];
     for (const file of files) {
+      if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+        this.feedback.set(`Archivo rechazado (${file.name}): solo se permiten imágenes JPG, PNG, WEBP o HEIC.`);
+        continue;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        this.feedback.set(`Archivo demasiado pesado (${file.name}): máximo 15 MB.`);
+        continue;
+      }
       const dataUrl = await this.compressImage(file);
       if (dataUrl) compressed.push(dataUrl);
     }
@@ -376,7 +544,29 @@ export class AdminPageComponent implements OnInit {
     this.uploadedImages.update((prev) => prev.filter((_, i) => i !== index));
   }
 
+  protected saveStockAndPrice(sku: string, rawStock: string, rawPrice: string): void {
+    if (!this.auth.isAdmin()) return;
+    const stock = Math.max(0, Number(rawStock) || 0);
+    const priceMxn = Math.max(0, Number(rawPrice) || 0);
+    this.customCatalog.setOverride(sku, { stock, priceMxn });
+    this.inventoryFeedback.set(`Actualizado ${sku}: Stock = ${stock}, Precio = $${priceMxn} MXN`);
+  }
+
+  protected toggleZeroStock(sku: string, currentStock: number, rawPrice: string): void {
+    if (!this.auth.isAdmin()) return;
+    const nextStock = currentStock === 0 ? 1 : 0;
+    const priceMxn = Math.max(0, Number(rawPrice) || 0);
+    this.customCatalog.setOverride(sku, { stock: nextStock, priceMxn });
+    this.inventoryFeedback.set(
+      nextStock === 0
+        ? `${sku} marcado como AGOTADO (en gris y tachado).`
+        : `${sku} reactivado con Stock = 1.`
+    );
+  }
+
   protected createPiece(): void {
+    if (!this.auth.isAdmin()) return;
+
     const photos = [...this.uploadedImages()];
     if (photos.length === 0 && this.imageUrl.trim()) {
       photos.push(this.imageUrl.trim());
@@ -389,19 +579,22 @@ export class AdminPageComponent implements OnInit {
     this.saving.set(true);
     this.feedback.set('');
 
+    const sanitize = (s: string) => s.replace(/[<>]/g, '').trim();
     const cat = this.categories().find((c) => c.id === this.categoryId) || FALLBACK_CATEGORIES[0];
     const br = this.brands().find((b) => b.id === this.brandId) || FALLBACK_BRANDS[0];
-    const cleanSku = this.sku.trim().toUpperCase();
-    const slug = `${this.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${cleanSku.toLowerCase()}`;
+    const cleanSku = sanitize(this.sku).toUpperCase();
+    const cleanTitle = sanitize(this.title);
+    const cleanDesc = sanitize(this.description);
+    const slug = `${cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${cleanSku.toLowerCase()}`;
 
     const images: ProductImage[] = photos.map((url, idx) => ({
       imageUrl: url,
       altText:
         idx === 0
-          ? `Frente ${this.title}`
+          ? `Frente ${cleanTitle}`
           : idx === 1
-            ? `Espalda ${this.title}`
-            : `Detalle ${idx} ${this.title}`,
+            ? `Espalda ${cleanTitle}`
+            : `Detalle ${idx} ${cleanTitle}`,
       sortOrder: idx,
       primaryImage: idx === 0
     }));
@@ -409,16 +602,16 @@ export class AdminPageComponent implements OnInit {
     const newProduct: ProductDetail = {
       id: Date.now(),
       sku: cleanSku,
-      title: this.title.trim(),
+      title: cleanTitle,
       slug,
-      description: this.description.trim(),
-      priceMxn: 1500,
+      description: cleanDesc,
+      priceMxn: Math.max(0, Number(this.priceMxn) || 0),
       compareAtPriceMxn: null,
-      sizeLabel: this.sizeLabel.trim().toUpperCase(),
-      measurements: this.measurements.trim() || 'Verificadas por Thedocoo',
+      sizeLabel: sanitize(this.sizeLabel).toUpperCase() || 'L',
+      measurements: sanitize(this.measurements) || 'Verificadas por Thedocoo',
       styleEra: this.styleEra,
       conditionGrade: this.conditionGrade,
-      stock: this.stock,
+      stock: Math.max(0, Number(this.stock) || 0),
       dropTag: 'NEW DROP',
       featured: true,
       category: cat,
@@ -426,10 +619,8 @@ export class AdminPageComponent implements OnInit {
       images
     };
 
-    // Publish immediately in live frontend catalog
     this.customCatalog.addProduct(newProduct);
 
-    // Also attempt backend sync if backend is awake
     this.checkoutService
       .createAdminProduct({
         sku: cleanSku,

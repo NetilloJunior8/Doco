@@ -28,7 +28,7 @@ public class AntiBotAndScannerFilter extends OncePerRequestFilter {
 
     private final SecurityResponseWriter responseWriter;
 
-    // Known malicious security scanners and automated scraping bot signatures
+    // Known malicious security scanners, headless browsers, and automated AI/scraping bots
     private static final Set<String> BLOCKED_USER_AGENTS = Set.of(
             "sqlmap",
             "nikto",
@@ -42,7 +42,26 @@ public class AntiBotAndScannerFilter extends OncePerRequestFilter {
             "havij",
             "nessus",
             "zgrab",
-            "openvas"
+            "openvas",
+            "python-requests",
+            "python-urllib",
+            "scrapy",
+            "headlesschrome",
+            "puppeteer",
+            "playwright",
+            "selenium",
+            "gptbot",
+            "chatgpt-user",
+            "ccbot",
+            "bytespider",
+            "claudebot",
+            "anthropic-ai",
+            "google-extended",
+            "omgili",
+            "wget",
+            "go-http-client",
+            "libwww-perl",
+            "httrack"
     );
 
     // Common probe and attack path prefixes
@@ -85,13 +104,18 @@ public class AntiBotAndScannerFilter extends OncePerRequestFilter {
         String queryString = request.getQueryString();
         String userAgent = request.getHeader("User-Agent");
 
-        // 1. Check for malicious scanner user-agents
+        boolean isActuatorHealth = "/actuator/health".equals(uri);
+
+        // 1. Check for malicious scanner / automated bot / AI agent user-agents
         if (userAgent != null) {
             String lowerUa = userAgent.toLowerCase();
             for (String blockedUa : BLOCKED_USER_AGENTS) {
+                if (isActuatorHealth && "go-http-client".equals(blockedUa)) {
+                    continue;
+                }
                 if (lowerUa.contains(blockedUa)) {
-                    log.warn("Blocked penetration scanner bot [{}] from IP: {}", blockedUa, request.getRemoteAddr());
-                    blockRequest(response, "Automated vulnerability scanner or malicious bot blocked.");
+                    log.warn("Blocked automated bot/agent [{}] from IP: {}", blockedUa, request.getRemoteAddr());
+                    blockRequest(response, "Automated bot or vulnerability scanner blocked.");
                     return;
                 }
             }

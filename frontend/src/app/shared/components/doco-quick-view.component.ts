@@ -12,7 +12,7 @@ import { CartService } from '../../core/services/cart.service';
 import { QuickViewService } from '../../core/services/quick-view.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
-import { formatCondition, formatEra } from '../../core/utils/formatters';
+import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatters';
 
 @Component({
   selector: 'doco-quick-view',
@@ -21,7 +21,7 @@ import { formatCondition, formatEra } from '../../core/utils/formatters';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (quickView.isOpen()) {
-      <div class="yeezy-view" role="dialog" aria-modal="true" [attr.aria-label]="itemTitle()">
+      <div class="yeezy-view" [class.is-out-of-stock]="itemStock() === 0" role="dialog" aria-modal="true" [attr.aria-label]="itemTitle()">
         <!-- TOP MINIMAL NAV (< on left, bag on right) -->
         <header class="yeezy-view__top font-mono">
           <button
@@ -158,9 +158,9 @@ import { formatCondition, formatEra } from '../../core/utils/formatters';
             <div class="yeezy-talla">
               <span>TALLA {{ itemSize() }}</span>
               <span class="sep">·</span>
-              <span>1-OF-1 DISPONIBLE</span>
+              <span>{{ itemStock() > 0 ? (itemStock() === 1 ? '1-OF-1 DISPONIBLE' : itemStock() + ' EN STOCK') : 'AGOTADO' }}</span>
               <span class="sep">·</span>
-              <span>PRECIO VÍA WHATSAPP</span>
+              <span class="yeezy-price">{{ itemPriceFormatted() }}</span>
             </div>
           </div>
 
@@ -171,9 +171,10 @@ import { formatCondition, formatEra } from '../../core/utils/formatters';
               type="button"
               class="yeezy-btn-add"
               [class.is-added]="recentlyAdded()"
+              [disabled]="itemStock() === 0"
               (click)="addToBag()"
             >
-              {{ recentlyAdded() ? 'AGREGADA A LA BOLSA' : 'AGREGAR A LA BOLSA' }}
+              {{ itemStock() === 0 ? 'AGOTADO (SIN STOCK)' : (recentlyAdded() ? 'AGREGADA A LA BOLSA' : 'AGREGAR A LA BOLSA') }}
             </button>
 
             <!-- Direct WhatsApp Order Button -->
@@ -540,6 +541,26 @@ import { formatCondition, formatEra } from '../../core/utils/formatters';
       color: var(--border-subtle);
     }
 
+    .yeezy-price {
+      color: var(--text-bone);
+      font-weight: 700;
+    }
+
+    .yeezy-view.is-out-of-stock .yeezy-slide-img {
+      filter: grayscale(100%) opacity(0.48);
+    }
+
+    .yeezy-view.is-out-of-stock .yeezy-code,
+    .yeezy-view.is-out-of-stock .yeezy-subhead {
+      text-decoration: line-through;
+      color: var(--text-dim);
+    }
+
+    .yeezy-btn-add:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
     /* ORDER BOX */
     .yeezy-order-box {
       width: 100%;
@@ -681,6 +702,11 @@ export class DocoQuickViewComponent {
 
   readonly itemTitle = computed(() => this.summary()?.title || '');
   readonly itemSize = computed(() => this.summary()?.sizeLabel || 'UNISIZE');
+  readonly itemStock = computed(() => this.detail()?.stock ?? this.summary()?.stock ?? 1);
+  readonly itemPriceFormatted = computed(() => {
+    const price = this.detail()?.priceMxn ?? this.summary()?.priceMxn ?? 0;
+    return price > 0 ? formatMxn(price) : 'PRECIO VÍA WHATSAPP';
+  });
   readonly itemCondition = computed(() => {
     const d = this.detail();
     const s = this.summary();
