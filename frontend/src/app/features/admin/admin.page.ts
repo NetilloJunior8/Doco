@@ -156,40 +156,27 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
         </button>
       </form>
 
-      @if (customCatalog.customProducts().length > 0) {
-        <div class="custom-list font-mono">
-          <h3>PIEZAS SUBIDAS POR EL DUEÑO ({{ customCatalog.customProducts().length }})</h3>
-          <div class="custom-grid">
-            @for (item of customCatalog.customProducts(); track item.id) {
-              <div class="custom-row">
-                <img [src]="item.images[0]?.imageUrl" [alt]="item.title" class="custom-thumb" />
-                <div class="custom-info">
-                  <strong>{{ item.sku }}</strong>
-                  <span>{{ item.title }}</span>
-                </div>
-                <button type="button" class="del-btn" (click)="customCatalog.removeProduct(item.id)">
-                  [ ELIMINAR ]
-                </button>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- ALL PRODUCTS STOCK & PRICE MANAGER -->
+      <!-- ALL PRODUCTS STOCK, PRICE & DELETE MANAGER -->
       <div class="inventory-section font-mono">
         <div class="inv-header">
           <div>
-            <h3>STOCK Y PRECIOS DE TODAS LAS PRENDAS ({{ filteredInventory().length }})</h3>
-            <p class="inv-sub">Si pones Stock = 0, la prenda se muestra en gris con nombre tachado en el catálogo.</p>
+            <h3>STOCK, PRECIOS Y PRENDAS ({{ filteredInventory().length }})</h3>
+            <p class="inv-sub">Edita stock o precio en cualquier prenda, o elimínala del catálogo. Stock = 0 se muestra en gris y tachado.</p>
           </div>
-          <input
-            type="search"
-            class="inv-search"
-            [ngModel]="inventoryFilter()"
-            (ngModelChange)="inventoryFilter.set($event)"
-            placeholder="Filtrar SKU o nombre..."
-          />
+          <div class="inv-actions-top">
+            <input
+              type="search"
+              class="inv-search"
+              [ngModel]="inventoryFilter()"
+              (ngModelChange)="inventoryFilter.set($event)"
+              placeholder="Filtrar SKU o nombre..."
+            />
+            @if (customCatalog.hiddenSkus().length > 0) {
+              <button type="button" class="mini-btn mini-btn--zero" (click)="restoreDeleted()">
+                RESTAURAR ELIMINADAS ({{ customCatalog.hiddenSkus().length }})
+              </button>
+            }
+          </div>
         </div>
 
         @if (inventoryFeedback()) {
@@ -237,6 +224,13 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
                   (click)="toggleZeroStock(item.sku, item.stock, priceInput.value)"
                 >
                   {{ item.stock === 0 ? 'ACTIVAR (1)' : 'AGOTAR (0)' }}
+                </button>
+                <button
+                  type="button"
+                  class="mini-btn mini-btn--del"
+                  (click)="deletePiece(item.id, item.sku)"
+                >
+                  ELIMINAR
                 </button>
               </div>
             </div>
@@ -453,6 +447,21 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
       color: var(--text-muted);
       border-color: var(--border-strong);
     }
+    .inv-actions-top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+    }
+    .mini-btn--del {
+      background: transparent;
+      color: var(--text-dim);
+      border-color: var(--border-subtle);
+    }
+    .mini-btn--del:hover {
+      color: var(--text-bone);
+      border-color: var(--text-bone);
+    }
     .del-btn {
       background: transparent;
       border: none;
@@ -562,6 +571,18 @@ export class AdminPageComponent implements OnInit {
         ? `${sku} marcado como AGOTADO (en gris y tachado).`
         : `${sku} reactivado con Stock = 1.`
     );
+  }
+
+  protected deletePiece(id: number, sku: string): void {
+    if (!this.auth.isAdmin()) return;
+    this.customCatalog.removeProductBySkuOrId(id, sku);
+    this.inventoryFeedback.set(`Prenda ${sku} eliminada del catálogo.`);
+  }
+
+  protected restoreDeleted(): void {
+    if (!this.auth.isAdmin()) return;
+    this.customCatalog.restoreAllHidden();
+    this.inventoryFeedback.set('Prendas base restauradas en el catálogo.');
   }
 
   protected createPiece(): void {

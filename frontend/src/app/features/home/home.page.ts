@@ -51,12 +51,12 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
             />
           </div>
 
-          <div class="intro-hint font-mono">
-            <span>PULSA EL LOGO PARA INGRESAR</span>
+          <div class="intro-tagline font-mono">
+            <span>DECADES OF COOL</span>
           </div>
 
-          <div class="intro-meta font-mono">
-            <span>CULIACÁN, SINALOA // ARCHIVO 1-OF-1</span>
+          <div class="intro-hint font-mono">
+            <span>PRESIONA PARA INGRESAR</span>
           </div>
         </div>
       </div>
@@ -279,8 +279,16 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       }
     }
 
+    .intro-tagline {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      color: var(--text-bone);
+      text-transform: uppercase;
+    }
+
     .intro-hint {
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       letter-spacing: 0.16em;
       color: var(--text-dim);
       text-transform: uppercase;
@@ -290,13 +298,6 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     @keyframes pulseHint {
       0%, 100% { opacity: 0.45; }
       50% { opacity: 0.95; }
-    }
-
-    .intro-meta {
-      font-size: 0.65rem;
-      letter-spacing: 0.12em;
-      color: var(--text-dim);
-      text-transform: uppercase;
     }
 
     /* MAIN STAGE */
