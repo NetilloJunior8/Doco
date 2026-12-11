@@ -183,7 +183,7 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
               class="yeezy-btn-wa"
               (click)="orderWhatsApp()"
             >
-              <span>CONSULTAR PRECIO POR WHATSAPP (CULIACÁN)</span>
+              <span>PEDIR POR WHATSAPP</span>
               <span>↗</span>
             </button>
 
@@ -242,9 +242,11 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
       display: flex;
       flex-direction: column;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       overflow-x: hidden;
       width: 100vw;
       min-height: 100vh;
+      min-height: 100dvh;
       box-sizing: border-box;
       animation: yeezyFadeIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
     }
@@ -909,9 +911,10 @@ export class DocoQuickViewComponent {
   orderWhatsApp(): void {
     const sum = this.summary();
     if (!sum) return;
-    const url = this.whatsapp.generatePieceInquiryUrl(sum.title, sum.sku, sum.sizeLabel);
+    const price = this.detail()?.priceMxn ?? sum.priceMxn;
+    const url = this.whatsapp.generatePieceInquiryUrl(sum.title, sum.sku, sum.sizeLabel, price);
     this.soundFx.playClick();
-    window.open(url, '_blank', 'noopener,noreferrer');
+    this.whatsapp.openUrl(url);
   }
 
   openBag(): void {

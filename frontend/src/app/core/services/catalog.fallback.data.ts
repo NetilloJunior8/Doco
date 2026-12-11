@@ -22,7 +22,7 @@ export const FALLBACK_CATEGORIES: Category[] = [
     name: 'Camisas & Garage',
     slug: 'camisas',
     description: 'Camisas mecánicas, bowling shirts y workwear button-up.',
-    imageUrl: '/assets/archive/img_5862_cutout.webp',
+    imageUrl: '/assets/archive/img_5843_cutout.webp',
     displayOrder: 2
   },
   {
@@ -290,28 +290,6 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
     ]
   },
   {
-    id: 10,
-    sku: 'TS-010',
-    title: 'Diesel For Successful Living Box Logo White Tee',
-    slug: 'diesel-for-successful-living-box-logo-white-tee-ts-010',
-    description: 'Playera blanca original Diesel For Successful Living con bordado fino en pecho y etiqueta de cuello de archivo.',
-    priceMxn: 1200,
-    compareAtPriceMxn: 1500,
-    sizeLabel: 'M',
-    measurements: 'Pecho 52cm · Largo 70cm · Hombro 47cm',
-    styleEra: 'ARCHIVE',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[0],
-    brand: FALLBACK_BRANDS[3],
-    images: [
-      { imageUrl: '/assets/archive/img_5840_cutout.webp', altText: 'Frente Diesel Box Logo White Tee', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5841_cutout.webp', altText: 'Detalle box logo rojo y etiqueta cuello', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
     id: 11,
     sku: 'TS-011',
     title: 'Diesel Red D Embroidered Minimalist White Tee',
@@ -331,28 +309,6 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
     images: [
       { imageUrl: '/assets/archive/img_5851_cutout.webp', altText: 'Frente Diesel Red D Embroidered White Tee', sortOrder: 0, primaryImage: true },
       { imageUrl: '/assets/archive/img_5852_cutout.webp', altText: 'Detalle logo D rojo bordado en pecho', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
-    id: 12,
-    sku: 'TS-012',
-    title: 'Harley-Davidson Beartooth Cody Wyoming Biker Graphic Tee',
-    slug: 'harley-davidson-beartooth-cody-wyoming-biker-graphic-tee-ts-012',
-    description: 'Playera negra Harley-Davidson con arte vintage de concesionario Beartooth Harley-Davidson Cody, Wyoming.',
-    priceMxn: 1300,
-    compareAtPriceMxn: 1600,
-    sizeLabel: 'XL',
-    measurements: 'Pecho 62cm · Largo 76cm · Hombro 55cm',
-    styleEra: 'VINTAGE',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[0],
-    brand: FALLBACK_BRANDS[4],
-    images: [
-      { imageUrl: '/assets/archive/img_5867_cutout.webp', altText: 'Frente Harley-Davidson Cody Wyoming Tee', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5866_cutout.webp', altText: 'Espalda Beartooth H-D Dealer Graphic', sortOrder: 1, primaryImage: false }
     ]
   },
   {
@@ -909,117 +865,6 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
     ]
   },
   {
-    id: 23,
-    sku: 'SH-002',
-    title: 'Harley-Davidson Technical Utility Long-Sleeve Shirt',
-    slug: 'harley-davidson-technical-utility-long-sleeve-shirt-sh-002',
-    description: 'Camisa utilitaria técnica manga larga Harley-Davidson con bolsillos de fuelle frontales, solapa ventilada y parches bordados.',
-    priceMxn: 1750,
-    compareAtPriceMxn: 2200,
-    sizeLabel: 'XL',
-    measurements: 'Pecho 64cm · Largo 78cm · Manga 65cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[1],
-    brand: FALLBACK_BRANDS[4],
-    images: [
-      { imageUrl: '/assets/archive/img_5846_cutout.webp', altText: 'Frente Harley-Davidson Technical Utility Shirt', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5847_cutout.webp', altText: 'Detalle cuello y solapa ventilada Harley-Davidson', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
-    id: 24,
-    sku: 'SH-003',
-    title: 'Harley-Davidson Steel Blue Workwear Garage Shirt',
-    slug: 'harley-davidson-steel-blue-workwear-garage-shirt-sh-003',
-    description: 'Camisa mecanica original Harley-Davidson tono azul acero con botones grabados, bordado de taller y corte recto clásico.',
-    priceMxn: 1650,
-    compareAtPriceMxn: 2000,
-    sizeLabel: 'L',
-    measurements: 'Pecho 60cm · Largo 76cm · Hombro 52cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[1],
-    brand: FALLBACK_BRANDS[4],
-    images: [
-      { imageUrl: '/assets/archive/img_5855_cutout.webp', altText: 'Frente Harley-Davidson Steel Blue Garage Shirt', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5857_cutout.webp', altText: 'Espalda Harley-Davidson Steel Blue Garage', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
-    id: 25,
-    sku: 'SH-004',
-    title: 'Harley-Davidson Rust Orange Skull Stripe Garage Button-Up',
-    slug: 'harley-davidson-rust-orange-skull-stripe-garage-button-up-sh-004',
-    description: 'Camisa de archivo Harley-Davidson en tono naranja óxido con franja negra al pecho, calavera Willie G y bordados retro.',
-    priceMxn: 1700,
-    compareAtPriceMxn: 2100,
-    sizeLabel: 'L',
-    measurements: 'Pecho 61cm · Largo 77cm · Hombro 53cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[1],
-    brand: FALLBACK_BRANDS[4],
-    images: [
-      { imageUrl: '/assets/archive/img_5862_cutout.webp', altText: 'Frente Harley-Davidson Rust Orange Garage Shirt', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5864_cutout.webp', altText: 'Detalle franja Willie G Skull y bordado', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
-    id: 26,
-    sku: 'SH-005',
-    title: 'West Coast Choppers Long Beach CA Est. 1992 Mechanic Shirt',
-    slug: 'west-coast-choppers-long-beach-mechanic-shirt-sh-005',
-    description: 'Camisa mecanica negra West Coast Choppers con bordado plateado Long Beach CA Est. 1992 y cruz de malta en la espalda.',
-    priceMxn: 1800,
-    compareAtPriceMxn: 2300,
-    sizeLabel: 'XL',
-    measurements: 'Pecho 63cm · Largo 78cm · Hombro 55cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[1],
-    brand: FALLBACK_BRANDS[8],
-    images: [
-      { imageUrl: '/assets/archive/img_5913_cutout.webp', altText: 'Frente West Coast Choppers Mechanic Shirt', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5915_cutout.webp', altText: 'Espalda West Coast Choppers Long Beach CA', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
-    id: 27,
-    sku: 'SH-006',
-    title: 'Jesse James Work Wear West Coast Choppers MC Club Garage Shirt',
-    slug: 'jesse-james-work-wear-wcc-mc-club-garage-shirt-sh-006',
-    description: 'Camisa pesada de trabajo Jesse James Work Wear con botones metalicos reforzados, parches de club y logo en espalda.',
-    priceMxn: 1850,
-    compareAtPriceMxn: 2400,
-    sizeLabel: 'XL',
-    measurements: 'Pecho 65cm · Largo 79cm · Hombro 56cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[1],
-    brand: FALLBACK_BRANDS[8],
-    images: [
-      { imageUrl: '/assets/archive/img_5937_cutout.webp', altText: 'Frente Jesse James Work Wear Garage Shirt', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5949_2_cutout.webp', altText: 'Espalda Jesse James MC Club Patch', sortOrder: 1, primaryImage: false },
-      { imageUrl: '/assets/archive/img_5939_cutout.webp', altText: 'Detalle etiqueta autenticidad WCC', sortOrder: 2, primaryImage: false }
-    ]
-  },
-  {
     id: 48,
     sku: 'SH-007',
     title: 'OTW by Vans Rust Orange Utility Work Shirt',
@@ -1133,28 +978,6 @@ export const FALLBACK_PRODUCTS: ProductDetail[] = [
     images: [
       { imageUrl: '/assets/archive/img_5870_cutout.webp', altText: 'Frente Southpole Red Denim Trucker Jacket', sortOrder: 0, primaryImage: true },
       { imageUrl: '/assets/archive/img_5874_cutout.webp', altText: 'Espalda Southpole Denim Trucker Subway', sortOrder: 1, primaryImage: false }
-    ]
-  },
-  {
-    id: 29,
-    sku: 'JK-002',
-    title: 'West Coast Choppers Motorcycle Co. Heavy Canvas Work Jacket',
-    slug: 'west-coast-choppers-heavy-canvas-work-jacket-jk-002',
-    description: 'Chamarra pesada de lona de algodon estilo carhartt por West Coast Choppers. Forro termico, cierres reforzados y bordados en pecho.',
-    priceMxn: 2600,
-    compareAtPriceMxn: 3200,
-    sizeLabel: 'XL',
-    measurements: 'Pecho 67cm · Largo 76cm · Manga 66cm',
-    styleEra: 'WORKWEAR',
-    conditionGrade: 'MINT_9_10',
-    stock: 1,
-    dropTag: 'DROP #01',
-    featured: true,
-    category: FALLBACK_CATEGORIES[2],
-    brand: FALLBACK_BRANDS[8],
-    images: [
-      { imageUrl: '/assets/archive/img_5933_cutout.webp', altText: 'Frente West Coast Choppers Heavy Canvas Jacket', sortOrder: 0, primaryImage: true },
-      { imageUrl: '/assets/archive/img_5936_cutout.webp', altText: 'Espalda WCC Motorcycle Co Heavy Canvas', sortOrder: 1, primaryImage: false }
     ]
   },
   {

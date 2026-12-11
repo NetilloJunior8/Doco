@@ -56,15 +56,26 @@ export class WhatsAppService {
     }
 
     lines.push('*PIEZAS SOLICITADAS:*');
+    let computedTotal = 0;
     items.forEach((item, idx) => {
+      const unitPrice = item.product.priceMxn > 0 ? item.product.priceMxn : 0;
+      const lineTotal = unitPrice * item.quantity;
+      computedTotal += lineTotal;
+      const priceLabel = unitPrice > 0 ? ` | Precio: ${formatMxn(unitPrice)}` : '';
       lines.push(
-        `${idx + 1}. *${item.product.title}* [${item.product.sku}]\n   Talla: ${item.product.sizeLabel} | Cant: ${item.quantity}`
+        `${idx + 1}. *${item.product.title}* [${item.product.sku}]\n   Talla: ${item.product.sizeLabel} | Cant: ${item.quantity}${priceLabel}`
       );
     });
 
+    const finalTotal = total > 0 ? total : subtotal > 0 ? subtotal : computedTotal;
+    if (finalTotal > 0) {
+      lines.push('----------------------------------------');
+      lines.push(`*TOTAL ESTIMADO:* ${formatMxn(finalTotal)} MXN`);
+    }
+
     lines.push('----------------------------------------');
     lines.push(
-      'Hola Thedocoo, me interesan estas piezas del archivo. ¿Cuál sería el precio y disponibilidad para apartar o enviar?'
+      'Hola Thedocoo, me interesan estas piezas del archivo. ¿Podemos confirmar disponibilidad y envío o entrega?'
     );
 
     const message = lines.join('\n');
@@ -75,7 +86,8 @@ export class WhatsAppService {
    * Generates an instant inquiry link for an individual garment.
    */
   generatePieceInquiryUrl(pieceTitle: string, sku: string, size: string, priceMxn?: number): string {
-    const text = `Hola Thedocoo! Me interesa la pieza *${pieceTitle}* [${sku}] (Talla ${size}) del catálogo. ¿Cuál es el precio y disponibilidad para entrega en Culiacán?`;
+    const pricePart = priceMxn && priceMxn > 0 ? ` (${formatMxn(priceMxn)} MXN)` : '';
+    const text = `Hola Thedocoo! Me interesa la pieza *${pieceTitle}* [${sku}] (Talla ${size})${pricePart} del catálogo. ¿Sigue disponible para apartar o enviar?`;
     return this.buildUrl(text);
   }
 

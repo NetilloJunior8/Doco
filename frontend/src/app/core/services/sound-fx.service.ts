@@ -17,6 +17,7 @@ export class SoundFxService {
   private vaultAudio: HTMLAudioElement | null = null;
 
   constructor() {
+    this.configureIosAudioSession();
     this.initAudioElements();
   }
 
@@ -49,8 +50,21 @@ export class SoundFxService {
     this.playElement(this.vaultAudio);
   }
 
+  private configureIosAudioSession(): void {
+    if (typeof navigator === 'undefined') return;
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) {
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      // Ignore on browsers without AudioSession API
+    }
+  }
+
   private playElement(el: HTMLAudioElement | null): void {
     if (!el) return;
+    this.configureIosAudioSession();
     try {
       el.currentTime = 0;
       const promise = el.play();
@@ -63,43 +77,43 @@ export class SoundFxService {
   }
 
   private initAudioElements(): void {
-    if (typeof window === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
+    if (typeof window === 'undefined' || typeof btoa === 'undefined') {
       return;
     }
     try {
-      this.clickAudio = this.makeAudio(this.buildToneWav(0.05, (t) => {
+      this.clickAudio = this.makeAudio(this.buildToneWavDataUri(0.055, (t) => {
         const freq = 760 * Math.exp(-t * 32);
-        const env = Math.exp(-t * 65);
-        return Math.sin(2 * Math.PI * freq * t) * env * 0.45;
+        const env = Math.exp(-t * 60);
+        return Math.sin(2 * Math.PI * freq * t) * env * 0.55;
       }));
 
-      this.vaultAudio = this.makeAudio(this.buildToneWav(0.13, (t) => {
+      this.vaultAudio = this.makeAudio(this.buildToneWavDataUri(0.13, (t) => {
         const freq = 175 * Math.exp(-t * 9);
         const env = Math.exp(-t * 22);
-        return Math.sin(2 * Math.PI * freq * t) * env * 0.5;
+        return Math.sin(2 * Math.PI * freq * t) * env * 0.55;
       }));
 
-      this.chimeAudio = this.makeAudio(this.buildToneWav(0.24, (t) => {
+      this.chimeAudio = this.makeAudio(this.buildToneWavDataUri(0.24, (t) => {
         let s = 0;
         if (t >= 0) s += Math.sin(2 * Math.PI * 587.33 * t) * Math.exp(-t * 16);
         if (t >= 0.05) s += Math.sin(2 * Math.PI * 880 * (t - 0.05)) * Math.exp(-(t - 0.05) * 16);
         if (t >= 0.1) s += Math.sin(2 * Math.PI * 1174.66 * (t - 0.1)) * Math.exp(-(t - 0.1) * 16);
-        return s * 0.28;
+        return s * 0.32;
       }));
     } catch {
       // Ignore in restricted environments
     }
   }
 
-  private makeAudio(url: string): HTMLAudioElement {
-    const audio = new Audio(url);
+  private makeAudio(dataUri: string): HTMLAudioElement {
+    const audio = new Audio(dataUri);
     audio.preload = 'auto';
-    audio.volume = 0.85;
+    audio.volume = 0.9;
     (audio as unknown as { playsInline: boolean }).playsInline = true;
     return audio;
   }
 
-  private buildToneWav(durationSec: number, sampleFn: (t: number) => number): string {
+  private buildToneWavDataUri(durationSec: number, sampleFn: (t: number) => number): string {
     const sampleRate = 22050;
     const numSamples = Math.floor(sampleRate * durationSec);
     const buffer = new ArrayBuffer(44 + numSamples * 2);
@@ -115,9 +129,9 @@ export class SoundFxService {
     view.setUint32(4, 36 + numSamples * 2, true);
     writeStr(8, 'WAVE');
     writeStr(12, 'fmt ');
-    view.setUint32(16, 16, true); // PCM chunk size
-    view.setUint16(20, 1, true); // PCM format
-    view.setUint16(22, 1, true); // Mono
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
     view.setUint32(24, sampleRate, true);
     view.setUint32(28, sampleRate * 2, true);
     view.setUint16(32, 2, true);
@@ -130,8 +144,12 @@ export class SoundFxService {
       view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
     }
 
-    const blob = new Blob([buffer], { type: 'audio/wav' });
-    return URL.createObjectURL(blob);
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return `data:audio/wav;base64,${btoa(binary)}`;
   }
 
   private loadPreference(): boolean {

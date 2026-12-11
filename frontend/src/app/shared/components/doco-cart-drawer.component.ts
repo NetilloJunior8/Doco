@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { CartService } from '../../core/services/cart.service';
+import { SoundFxService } from '../../core/services/sound-fx.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
+import { formatMxn } from '../../core/utils/formatters';
 
 @Component({
   selector: 'doco-cart-drawer',
@@ -20,7 +22,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
           <button
             type="button"
             class="drawer__close font-mono"
-            (click)="cart.closeDrawer()"
+            (click)="closeDrawer()"
             aria-label="Cerrar bolsa"
           >
             [X]
@@ -29,7 +31,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
 
         <!-- SUBHEAD -->
         <div class="drawer__subhead font-mono">
-          <span>CULIACÁN, SINALOA // PIEZAS 1-OF-1</span>
+          <span>DECADES OF COOL // PIEZAS 1-OF-1</span>
         </div>
 
         <!-- BODY -->
@@ -38,8 +40,8 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
             <div class="drawer__empty">
               <div class="empty-icon font-mono">[ ∅ ]</div>
               <p class="empty-title">TU BOLSA ESTÁ VACÍA</p>
-              <p class="empty-sub">Las piezas únicas de archivo se cotizan y apartan vía WhatsApp.</p>
-              <button type="button" class="empty-btn" (click)="cart.closeDrawer()">
+              <p class="empty-sub">Las piezas únicas de archivo se apartan y envían vía WhatsApp.</p>
+              <button type="button" class="empty-btn" (click)="closeDrawer()">
                 [ VER CATÁLOGO ]
               </button>
             </div>
@@ -60,6 +62,9 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
                     <span class="bag-item__size">TALLA {{ item.product.sizeLabel }}</span>
                   </div>
                   <h4 class="bag-item__title">{{ item.product.title }}</h4>
+                  @if (item.product.priceMxn > 0) {
+                    <span class="bag-item__price">{{ formatPrice(item.product.priceMxn) }}</span>
+                  }
 
                   <div class="bag-item__controls">
                     <div class="qty-stepper">
@@ -91,7 +96,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
           }
         </div>
 
-        <!-- FOOTER (NO PRICES, PURE YEEZY MONOCHROME) -->
+        <!-- FOOTER (PURE YEEZY MONOCHROME) -->
         @if (cart.items().length > 0) {
           <footer class="drawer__foot font-mono">
             <div class="summary-card">
@@ -103,13 +108,9 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
                 <span class="summary-k">DISPONIBILIDAD:</span>
                 <span class="summary-v">1-OF-1 FÍSICO</span>
               </div>
-              <div class="summary-row">
-                <span class="summary-k">ENTREGA LOCAL:</span>
-                <span class="summary-v">CULIACÁN, SIN</span>
-              </div>
               <div class="summary-row summary-row--highlight">
-                <span class="summary-k">COTIZACIÓN:</span>
-                <span class="summary-v">DIRECTA VÍA WHATSAPP</span>
+                <span class="summary-k">{{ cart.subtotalMxn() > 0 ? 'TOTAL ESTIMADO:' : 'COTIZACIÓN:' }}</span>
+                <span class="summary-v">{{ cart.subtotalMxn() > 0 ? formatPrice(cart.subtotalMxn()) : 'DIRECTA VÍA WHATSAPP' }}</span>
               </div>
             </div>
 
@@ -121,7 +122,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
                   type="button"
                   class="origin-pill"
                   [class.is-active]="isMexico()"
-                  (click)="isMexico.set(true)"
+                  (click)="setOrigin(true)"
                 >
                   MÉXICO
                 </button>
@@ -129,7 +130,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
                   type="button"
                   class="origin-pill"
                   [class.is-active]="!isMexico()"
-                  (click)="isMexico.set(false)"
+                  (click)="setOrigin(false)"
                 >
                   OTRO PAÍS
                 </button>
@@ -150,7 +151,7 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
               class="drawer__wa-btn font-mono"
               (click)="orderViaWhatsApp()"
             >
-              <span>CONSULTAR PRECIOS Y PEDIR POR WHATSAPP</span>
+              <span>PEDIR POR WHATSAPP</span>
               <span class="wa-arrow">↗</span>
             </button>
 
@@ -184,6 +185,9 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
       bottom: 0;
       z-index: 100015;
       width: min(440px, 100vw);
+      height: 100vh;
+      height: 100dvh;
+      max-height: 100dvh;
       background: var(--bg-void);
       border-left: 1px solid var(--border-strong);
       display: flex;
@@ -196,9 +200,10 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1.25rem 1.4rem;
+      padding: 1.1rem 1.4rem;
       border-bottom: 1px solid var(--border-subtle);
       background: var(--bg-void);
+      flex-shrink: 0;
     }
 
     .drawer__head-title {
@@ -237,22 +242,32 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
     }
 
     .drawer__subhead {
-      padding: 0.6rem 1.4rem;
+      padding: 0.55rem 1.4rem;
       background: var(--bg-surface);
       border-bottom: 1px solid var(--border-subtle);
       font-size: 0.68rem;
       color: var(--text-dim);
       letter-spacing: 0.1em;
       text-transform: uppercase;
+      flex-shrink: 0;
     }
 
     .drawer__body {
-      flex: 1;
+      flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
-      padding: 1.25rem 1.4rem;
+      -webkit-overflow-scrolling: touch;
+      padding: 1.15rem 1.4rem;
       display: flex;
       flex-direction: column;
-      gap: 1.2rem;
+      gap: 1.1rem;
+    }
+
+    .bag-item__price {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-bone);
+      letter-spacing: 0.06em;
     }
 
     .drawer__empty {
@@ -407,12 +422,13 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
     }
 
     .drawer__foot {
-      padding: 1.2rem 1.4rem 1.4rem;
+      padding: 1rem 1.4rem calc(1.15rem + env(safe-area-inset-bottom, 0px));
       border-top: 1px solid var(--border-strong);
       background: var(--bg-void);
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.75rem;
+      flex-shrink: 0;
     }
 
     .summary-card {
@@ -553,9 +569,24 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
 export class DocoCartDrawerComponent {
   protected readonly cart = inject(CartService);
   protected readonly whatsapp = inject(WhatsAppService);
+  private readonly soundFx = inject(SoundFxService);
 
   protected readonly isMexico = signal(true);
   protected readonly countryOrRegion = signal('');
+
+  protected formatPrice(price: number): string {
+    return formatMxn(price);
+  }
+
+  protected setOrigin(mexico: boolean): void {
+    this.isMexico.set(mexico);
+    this.soundFx.playClick();
+  }
+
+  protected closeDrawer(): void {
+    this.soundFx.playClick();
+    this.cart.closeDrawer();
+  }
 
   protected onLocationInput(event: Event): void {
     const target = event.target as HTMLInputElement;
@@ -563,11 +594,13 @@ export class DocoCartDrawerComponent {
   }
 
   protected orderViaWhatsApp(): void {
+    this.soundFx.playClick();
+    const subtotal = this.cart.subtotalMxn();
     const url = this.whatsapp.generateCartCheckoutUrl(
       this.cart.items(),
+      subtotal,
       0,
-      0,
-      0,
+      subtotal,
       {
         name: '',
         phone: '',
