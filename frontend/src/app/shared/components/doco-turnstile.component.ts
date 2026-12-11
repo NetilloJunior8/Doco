@@ -35,42 +35,27 @@ declare global {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="turnstile-box">
-      @if (captchaEnabled) {
+    @if (captchaEnabled) {
+      <div class="turnstile-box">
         <div #widgetHost class="turnstile-host"></div>
         @if (statusText()) {
           <span class="turnstile-note font-mono">{{ statusText() }}</span>
         }
-      } @else {
-        <div class="turnstile-dev font-mono">
-          <span>[//] SHIELD ANTI-BOT (CLOUDFLARE TURNSTILE)</span>
-          <small>Modo desarrollo activo — activa <code>CAPTCHA_ENABLED=true</code> en producción</small>
-        </div>
-      }
-    </div>
+      </div>
+    }
   `,
   styles: [`
     .turnstile-box {
-      padding: 0.75rem;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sharp);
-    }
-    .turnstile-dev {
+      margin: 0.75rem 0;
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
-      font-size: 0.74rem;
-      color: var(--accent-emerald);
-    }
-    .turnstile-dev small {
-      color: var(--text-muted);
-      font-size: 0.68rem;
+      align-items: center;
     }
     .turnstile-note {
       display: block;
       margin-top: 0.45rem;
-      font-size: 0.72rem;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
       color: var(--text-muted);
     }
   `]
