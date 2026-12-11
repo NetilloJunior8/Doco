@@ -71,8 +71,8 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
         [class.is-zoomed]="archiveView.isZoomedGrid()"
         [class.is-filtered]="archiveView.selectedCategory() || archiveView.selectedBrand()"
       >
-        @for (item of filteredProducts(); track item.id) {
-          <doco-product-card [product]="item" />
+        @for (item of filteredProducts(); track item.id; let i = $index) {
+          <doco-product-card [product]="item" [priority]="i < 8" />
         }
       </section>
 

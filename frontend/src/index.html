@@ -12,11 +12,48 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https:; frame-src 'none'; object-src 'none'; base-uri 'self';" />
   <link rel="icon" type="image/png" href="/assets/brand/doco-logo-dark.png" />
+  <link rel="preload" as="image" href="/assets/brand/doco-logo-light.png" fetchpriority="high" />
+  <link rel="preload" as="image" href="/assets/brand/doco-logo-dark.png" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" /></noscript>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('doco_theme_v1') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    html, body { margin: 0; padding: 0; background: #000; color: #fff; }
+    html[data-theme='light'], html[data-theme='light'] body { background: #fff; color: #000; }
+    .boot-splash {
+      position: fixed; inset: 0; z-index: 100000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 1.5rem; padding: 1.5rem; box-sizing: border-box;
+      background: #000; color: #fff; text-align: center;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    html[data-theme='light'] .boot-splash { background: #fff; color: #000; }
+    .boot-logo { width: 100%; max-width: 240px; height: auto; display: block; padding: 1.25rem; box-sizing: content-box; }
+    .boot-logo--light-bg { display: none; }
+    html[data-theme='light'] .boot-logo--dark-bg { display: none; }
+    html[data-theme='light'] .boot-logo--light-bg { display: block; }
+    @media (max-width: 600px) { .boot-logo { max-width: 180px; } }
+    .boot-tag { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; }
+    .boot-hint { font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.55; }
+  </style>
 </head>
 <body>
-  <doco-root></doco-root>
+  <doco-root>
+    <div class="boot-splash" aria-hidden="true">
+      <img src="/assets/brand/doco-logo-light.png" alt="Thedocoo" class="boot-logo boot-logo--dark-bg" fetchpriority="high" />
+      <img src="/assets/brand/doco-logo-dark.png" alt="Thedocoo" class="boot-logo boot-logo--light-bg" fetchpriority="high" />
+      <div class="boot-tag">DECADES OF COOL</div>
+      <div class="boot-hint">PRESIONA PARA INGRESAR</div>
+    </div>
+  </doco-root>
 </body>
 </html>

@@ -78,7 +78,8 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
                   class="yeezy-slide-img"
                   [class.is-active]="currentSlideIndex() === i"
                   (error)="onImgError($event)"
-                  loading="eager"
+                  [attr.loading]="i === 0 ? 'eager' : 'lazy'"
+                  decoding="async"
                 />
               }
 

@@ -23,7 +23,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/heic',
   'image/heif'
 ]);
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio photos
 
 @Component({
   selector: 'doco-admin-page',
@@ -539,13 +539,16 @@ export class AdminPageComponent implements OnInit {
         continue;
       }
       if (file.size > MAX_IMAGE_BYTES) {
-        this.feedback.set(`Archivo demasiado pesado (${file.name}): máximo 15 MB.`);
+        this.feedback.set(`Archivo demasiado pesado (${file.name}): máximo 30 MB.`);
         continue;
       }
       const dataUrl = await this.compressImage(file);
       if (dataUrl) compressed.push(dataUrl);
     }
-    this.uploadedImages.update((prev) => [...prev, ...compressed]);
+    if (compressed.length > 0) {
+      this.uploadedImages.update((prev) => [...prev, ...compressed]);
+      this.feedback.set(`${compressed.length} foto(s) de alta calidad lista(s) para publicar.`);
+    }
     input.value = '';
   }
 
@@ -685,7 +688,7 @@ export class AdminPageComponent implements OnInit {
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 800;
+          const maxDim = 1600;
           let { width, height } = img;
           if (width > maxDim || height > maxDim) {
             if (width >= height) {
@@ -704,12 +707,23 @@ export class AdminPageComponent implements OnInit {
             resolve(null);
             return;
           }
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, width, height);
+
+          // Prefer crisp WebP (preserves transparency at small size) when browser supports it
+          const webpUrl = canvas.toDataURL('image/webp', 0.92);
+          if (webpUrl.startsWith('data:image/webp')) {
+            resolve(webpUrl);
+            return;
+          }
+
+          // Fallback for Safari/iOS: preserve transparency on PNG, else high-quality JPEG
           const isPng = file.type === 'image/png';
           resolve(
             isPng
               ? canvas.toDataURL('image/png')
-              : canvas.toDataURL('image/jpeg', 0.8)
+              : canvas.toDataURL('image/jpeg', 0.92)
           );
         };
         img.onerror = () => resolve(null);

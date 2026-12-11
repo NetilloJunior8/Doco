@@ -31,7 +31,8 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
             [src]="product().primaryImageUrl"
             [alt]="product().title + ' - Frente'"
             (error)="onImgError($event)"
-            loading="lazy"
+            [attr.loading]="priority() ? 'eager' : 'lazy'"
+            [attr.fetchpriority]="priority() ? 'high' : 'auto'"
             decoding="async"
           />
 
@@ -179,6 +180,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
 })
 export class DocoProductCardComponent {
   readonly product = input.required<ProductSummary>();
+  readonly priority = input<boolean>(false);
 
   private readonly quickView = inject(QuickViewService);
   private readonly soundFx = inject(SoundFxService);
