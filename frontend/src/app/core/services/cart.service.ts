@@ -91,10 +91,6 @@ export class CartService {
       return current.map((item, i) => (i === idx ? { ...item, quantity: nextQty } : item));
     });
 
-    if (added) {
-      this.soundFx.playVault();
-      this.drawerOpenSignal.set(true);
-    }
     return added;
   }
 

@@ -32,6 +32,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
             [alt]="product().title + ' - Frente'"
             (error)="onImgError($event)"
             loading="lazy"
+            decoding="async"
           />
 
           @if (product().secondaryImageUrl) {
@@ -41,6 +42,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
               [alt]="product().title + ' - Espalda'"
               (error)="onImgError($event)"
               loading="lazy"
+              decoding="async"
             />
           }
         } @else {
@@ -68,13 +70,39 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       background: transparent;
       outline: none;
       padding: clamp(0.5rem, 1.5vw, 1.25rem) 0.5rem;
-      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.4, 1);
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
+      content-visibility: auto;
+      contain-intrinsic-size: 160px 210px;
+      contain: layout style;
     }
 
-    .yeezy-item:hover {
-      transform: translateY(-2px);
+    @media (hover: hover) {
+      .yeezy-item {
+        transition: transform 0.16s ease;
+      }
+
+      .yeezy-item:hover {
+        transform: translateY(-2px);
+      }
+
+      .yeezy-item:hover .yeezy-item__img {
+        transform: scale(1.03);
+      }
+
+      .yeezy-item:hover .yeezy-item__img--back {
+        opacity: 1;
+      }
+
+      .yeezy-item:hover:has(.yeezy-item__img--back) .yeezy-item__img--front {
+        opacity: 0;
+      }
+    }
+
+    @media (hover: none) {
+      .yeezy-item__img--back {
+        display: none;
+      }
     }
 
     .yeezy-item.is-out-of-stock .yeezy-item__img {
@@ -104,8 +132,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       height: 100%;
       object-fit: contain;
       display: block;
-      transition: opacity 0.22s cubic-bezier(0.2, 0.8, 0.4, 1), transform 0.22s cubic-bezier(0.2, 0.8, 0.4, 1);
-      will-change: opacity, transform;
+      transition: opacity 0.18s ease, transform 0.18s ease;
       pointer-events: none;
     }
 
@@ -117,20 +144,6 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
     .yeezy-item__img--back {
       opacity: 0;
       z-index: 2;
-    }
-
-    /* ZERO-STUTTER INSTANT HOVER CROSSFADE (YEEZY GPU-COMPOSITED) */
-    .yeezy-item:hover .yeezy-item__img {
-      transform: scale(1.035);
-    }
-
-    .yeezy-item:hover .yeezy-item__img--back {
-      opacity: 1;
-    }
-
-    .yeezy-item:hover .yeezy-item__img--back + .yeezy-item__img--front,
-    .yeezy-item:hover:has(.yeezy-item__img--back) .yeezy-item__img--front {
-      opacity: 0;
     }
 
     .yeezy-item__fallback {

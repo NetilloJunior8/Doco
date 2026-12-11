@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, effect, inject, signal } from '@angular/core';
 import { CartService } from '../../core/services/cart.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
@@ -11,7 +11,7 @@ import { formatMxn } from '../../core/utils/formatters';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (cart.isDrawerOpen()) {
-      <div class="drawer-backdrop" (click)="cart.closeDrawer()" aria-hidden="true"></div>
+      <div class="drawer-backdrop" (click)="closeDrawer()" aria-hidden="true"></div>
       <aside class="drawer" role="dialog" aria-modal="true" aria-label="Bolsa de compras Thedocoo">
         <!-- HEADER (MONOCHROME MINIMAL) -->
         <header class="drawer__head font-mono">
@@ -53,6 +53,7 @@ import { formatMxn } from '../../core/utils/formatters';
                     class="bag-item__img"
                     [src]="item.product.primaryImageUrl || '/assets/brand/doco-logo-light.png'"
                     [alt]="item.product.title"
+                    decoding="async"
                   />
                 </div>
 
@@ -103,10 +104,6 @@ import { formatMxn } from '../../core/utils/formatters';
               <div class="summary-row">
                 <span class="summary-k">TOTAL DE PIEZAS:</span>
                 <span class="summary-v">{{ cart.itemCount() }}</span>
-              </div>
-              <div class="summary-row">
-                <span class="summary-k">DISPONIBILIDAD:</span>
-                <span class="summary-v">1-OF-1 FÍSICO</span>
               </div>
               <div class="summary-row summary-row--highlight">
                 <span class="summary-k">{{ cart.subtotalMxn() > 0 ? 'TOTAL ESTIMADO:' : 'COTIZACIÓN:' }}</span>
@@ -168,14 +165,13 @@ import { formatMxn } from '../../core/utils/formatters';
       position: fixed;
       inset: 0;
       z-index: 100010;
-      background: rgba(0, 0, 0, 0.75);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      animation: fade-in 0.18s ease-out;
+      background: rgba(0, 0, 0, 0.72);
+      touch-action: none;
+      overscroll-behavior: none;
     }
 
     [data-theme='light'] .drawer-backdrop {
-      background: rgba(255, 255, 255, 0.82);
+      background: rgba(255, 255, 255, 0.78);
     }
 
     .drawer {
@@ -192,35 +188,38 @@ import { formatMxn } from '../../core/utils/formatters';
       border-left: 1px solid var(--border-strong);
       display: flex;
       flex-direction: column;
-      box-shadow: -10px 0 35px rgba(0, 0, 0, 0.45);
-      animation: slide-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+      animation: slide-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
     }
 
     .drawer__head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1.1rem 1.4rem;
+      padding: 0.9rem 1.25rem;
       border-bottom: 1px solid var(--border-subtle);
       background: var(--bg-void);
       flex-shrink: 0;
+      touch-action: none;
     }
 
     .drawer__head-title {
       display: flex;
       flex-direction: column;
-      gap: 0.15rem;
+      gap: 0.12rem;
     }
 
     .drawer__brand-tag {
-      font-size: 0.65rem;
+      font-size: 0.62rem;
       color: var(--text-dim);
       letter-spacing: 0.12em;
     }
 
     .drawer__title {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       color: var(--text-bone);
@@ -242,25 +241,37 @@ import { formatMxn } from '../../core/utils/formatters';
     }
 
     .drawer__subhead {
-      padding: 0.55rem 1.4rem;
+      padding: 0.45rem 1.25rem;
       background: var(--bg-surface);
       border-bottom: 1px solid var(--border-subtle);
-      font-size: 0.68rem;
+      font-size: 0.64rem;
       color: var(--text-dim);
       letter-spacing: 0.1em;
       text-transform: uppercase;
       flex-shrink: 0;
+      touch-action: none;
     }
 
     .drawer__body {
       flex: 1 1 auto;
       min-height: 0;
-      overflow-y: auto;
+      overflow-y: scroll;
       -webkit-overflow-scrolling: touch;
-      padding: 1.15rem 1.4rem;
+      overscroll-behavior-y: contain;
+      touch-action: pan-y;
+      padding: 1rem 1.25rem;
       display: flex;
       flex-direction: column;
-      gap: 1.1rem;
+      gap: 1rem;
+    }
+
+    .drawer__body::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .drawer__body::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
     }
 
     .bag-item__price {
@@ -422,20 +433,21 @@ import { formatMxn } from '../../core/utils/formatters';
     }
 
     .drawer__foot {
-      padding: 1rem 1.4rem calc(1.15rem + env(safe-area-inset-bottom, 0px));
+      padding: 0.85rem 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px));
       border-top: 1px solid var(--border-strong);
       background: var(--bg-void);
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 0.65rem;
       flex-shrink: 0;
+      touch-action: none;
     }
 
     .summary-card {
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
-      padding: 0.85rem 1rem;
+      gap: 0.4rem;
+      padding: 0.7rem 0.9rem;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
     }
@@ -474,11 +486,11 @@ import { formatMxn } from '../../core/utils/formatters';
       justify-content: space-between;
       align-items: center;
       width: 100%;
-      padding: 0.95rem 1.25rem;
+      padding: 0.9rem 1.15rem;
       background: var(--text-bone);
       color: var(--bg-void);
       border: 1px solid var(--text-bone);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
@@ -497,7 +509,7 @@ import { formatMxn } from '../../core/utils/formatters';
 
     .drawer__trust {
       text-align: center;
-      font-size: 0.65rem;
+      font-size: 0.62rem;
       color: var(--text-dim);
       letter-spacing: 0.1em;
       text-transform: uppercase;
@@ -506,12 +518,11 @@ import { formatMxn } from '../../core/utils/formatters';
     .origin-box {
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
-      margin-bottom: 0.85rem;
+      gap: 0.4rem;
     }
 
     .origin-label {
-      font-size: 0.65rem;
+      font-size: 0.62rem;
       letter-spacing: 0.1em;
       color: var(--text-dim);
     }
@@ -559,20 +570,31 @@ import { formatMxn } from '../../core/utils/formatters';
       from { transform: translateX(100%); }
       to { transform: translateX(0); }
     }
-
-    @keyframes fade-in {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
   `]
 })
-export class DocoCartDrawerComponent {
+export class DocoCartDrawerComponent implements OnDestroy {
   protected readonly cart = inject(CartService);
   protected readonly whatsapp = inject(WhatsAppService);
   private readonly soundFx = inject(SoundFxService);
 
   protected readonly isMexico = signal(true);
   protected readonly countryOrRegion = signal('');
+  private lockedScrollY = 0;
+  private isBodyLocked = false;
+
+  constructor() {
+    effect(() => {
+      if (this.cart.isDrawerOpen()) {
+        this.lockBodyScroll();
+      } else {
+        this.unlockBodyScroll();
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.unlockBodyScroll();
+  }
 
   protected formatPrice(price: number): string {
     return formatMxn(price);
@@ -614,5 +636,29 @@ export class DocoCartDrawerComponent {
     );
     this.whatsapp.openUrl(url);
     this.cart.closeDrawer();
+  }
+
+  private lockBodyScroll(): void {
+    if (this.isBodyLocked || typeof document === 'undefined') return;
+    this.lockedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${this.lockedScrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
+    document.body.style.overflow = 'hidden';
+    this.isBodyLocked = true;
+  }
+
+  private unlockBodyScroll(): void {
+    if (!this.isBodyLocked || typeof document === 'undefined') return;
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    document.body.style.width = '';
+    document.body.style.overflow = '';
+    window.scrollTo(0, this.lockedScrollY);
+    this.isBodyLocked = false;
   }
 }

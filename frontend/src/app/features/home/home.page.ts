@@ -62,7 +62,8 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       </div>
     }
 
-    <!-- MAIN YEEZY ARCHIVE STAGE -->
+    <!-- MAIN YEEZY ARCHIVE STAGE (DEFERRED UNTIL ENTERING SO INTRO NEVER FLASHES) -->
+    @if (!archiveView.isIntroOpen() || introLeaving()) {
     <main class="yeezy-stage">
       <!-- 6-COLUMN GRID (EXACT YEEZY REFERENCE: BD-10, WJ-02...) -->
       <section
@@ -99,6 +100,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
         </div>
       </footer>
     </main>
+    }
 
     <!-- CUSTOMER CARE MODAL -->
     @if (modalOpen() === 'care') {
@@ -216,16 +218,11 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       box-sizing: border-box;
       padding: 1.5rem;
       user-select: none;
-      animation: introFadeIn 0.22s ease-out;
+      touch-action: none;
     }
 
     .yeezy-intro.is-leaving {
-      animation: introFadeOut 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
-    }
-
-    @keyframes introFadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
+      animation: introFadeOut 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
     }
 
     @keyframes introFadeOut {
@@ -235,7 +232,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       }
       to {
         opacity: 0;
-        transform: scale(1.03);
+        transform: scale(1.02);
         pointer-events: none;
       }
     }
@@ -255,7 +252,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     .intro-logo-trigger {
       cursor: pointer;
       display: inline-block;
-      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.4, 1), opacity 0.18s ease;
+      transition: transform 0.18s ease, opacity 0.16s ease;
       padding: 1.25rem;
     }
 
@@ -270,7 +267,6 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       height: auto;
       object-fit: contain;
       display: block;
-      filter: drop-shadow(0 2px 18px rgba(0, 0, 0, 0.35));
     }
 
     @media (max-width: 600px) {

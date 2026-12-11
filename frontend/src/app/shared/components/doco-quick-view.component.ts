@@ -243,12 +243,13 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
       flex-direction: column;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
       overflow-x: hidden;
       width: 100vw;
       min-height: 100vh;
       min-height: 100dvh;
       box-sizing: border-box;
-      animation: yeezyFadeIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+      animation: yeezyFadeIn 0.16s ease-out;
     }
 
     @keyframes yeezyFadeIn {
@@ -681,16 +682,45 @@ export class DocoQuickViewComponent {
   // Touch Swipe tracking
   private touchStartX = 0;
   private touchStartY = 0;
+  private lockedScrollY = 0;
+  private isBodyLocked = false;
 
   constructor() {
-    // Reset slide, zoom, and info every time a product is opened
+    // Reset slide, zoom, and info every time a product is opened and lock background scroll on iOS
     effect(() => {
       if (this.quickView.isOpen()) {
         this.currentSlideIndex.set(0);
         this.isZoomed.set(false);
         this.infoExpanded.set(false);
+        this.lockBodyScroll();
+      } else {
+        this.unlockBodyScroll();
       }
     }, { allowSignalWrites: true });
+  }
+
+  private lockBodyScroll(): void {
+    if (this.isBodyLocked || typeof document === 'undefined') return;
+    this.lockedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${this.lockedScrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
+    document.body.style.overflow = 'hidden';
+    this.isBodyLocked = true;
+  }
+
+  private unlockBodyScroll(): void {
+    if (!this.isBodyLocked || typeof document === 'undefined') return;
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    document.body.style.width = '';
+    document.body.style.overflow = '';
+    window.scrollTo(0, this.lockedScrollY);
+    this.isBodyLocked = false;
   }
 
   readonly summary = computed<ProductSummary | null>(() => this.quickView.summary());

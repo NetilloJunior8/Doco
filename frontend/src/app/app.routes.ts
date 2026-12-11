@@ -1,10 +1,11 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
+import { HomePageComponent } from './features/home/home.page';
 
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./features/home/home.page').then((m) => m.HomePageComponent)
+    component: HomePageComponent
   },
   {
     path: 'catalog',

@@ -123,7 +123,7 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
         <div class="upload-box font-mono">
           <span class="upload-title">FOTOS DE LA PRENDA (1: FRENTE, 2: ESPALDA, 3+: DETALLE)</span>
           <label class="file-picker">
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple (change)="onFilesSelected($event)" />
+            <input type="file" accept="image/*" multiple (change)="onFilesSelected($event)" />
             <span>+ SELECCIONAR FOTOS DESDE CELULAR O PC</span>
           </label>
 
@@ -685,7 +685,7 @@ export class AdminPageComponent implements OnInit {
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 900;
+          const maxDim = 800;
           let { width, height } = img;
           if (width > maxDim || height > maxDim) {
             if (width >= height) {
@@ -705,7 +705,12 @@ export class AdminPageComponent implements OnInit {
             return;
           }
           ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/webp', 0.84));
+          const isPng = file.type === 'image/png';
+          resolve(
+            isPng
+              ? canvas.toDataURL('image/png')
+              : canvas.toDataURL('image/jpeg', 0.8)
+          );
         };
         img.onerror = () => resolve(null);
         img.src = String(reader.result);
