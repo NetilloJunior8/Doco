@@ -299,7 +299,8 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     /* MAIN STAGE */
     .yeezy-stage {
       width: 100%;
-      max-width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
       min-height: calc(100dvh - 48px);
       display: flex;
       flex-direction: column;
@@ -311,54 +312,56 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     .yeezy-grid {
       display: grid;
       width: 100%;
-      grid-template-columns: repeat(6, 1fr);
+      min-width: 0;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: clamp(1.5rem, 3vw, 3rem) clamp(1rem, 2vw, 2.5rem);
       box-sizing: border-box;
       margin-bottom: 5rem;
+      contain: layout style;
     }
 
     @media (max-width: 1400px) {
       .yeezy-grid {
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(5, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 1100px) {
       .yeezy-grid {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 800px) {
       .yeezy-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 1.75rem 1rem;
       }
     }
 
     @media (max-width: 520px) {
       .yeezy-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 1.5rem 0.75rem;
       }
     }
 
     /* ZOOMED GRID (3-COLUMN YEEZY VIEW) */
     .yeezy-grid.is-zoomed {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: clamp(2.5rem, 4.5vw, 5rem) clamp(1.5rem, 3vw, 3.5rem);
     }
 
     @media (max-width: 1000px) {
       .yeezy-grid.is-zoomed {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 2rem 1.25rem;
       }
     }
 
     @media (max-width: 560px) {
       .yeezy-grid.is-zoomed {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 2.25rem 1rem;
       }
     }

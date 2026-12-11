@@ -61,11 +61,19 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
     </article>
   `,
   styles: [`
+    :host {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+
     .yeezy-item {
       position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
+      width: 100%;
+      min-width: 0;
       cursor: pointer;
       user-select: none;
       background: transparent;
@@ -74,7 +82,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       content-visibility: auto;
-      contain-intrinsic-size: 160px 210px;
+      contain-intrinsic-size: auto 210px;
       contain: layout style;
     }
 

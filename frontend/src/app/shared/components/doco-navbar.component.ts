@@ -182,6 +182,7 @@ import { ThemeService } from '../../core/services/theme.service';
       z-index: 1000;
       background: var(--bg-void);
       width: 100%;
+      max-width: 100vw;
       box-sizing: border-box;
       transition: background 0.15s ease;
     }
@@ -191,15 +192,19 @@ import { ThemeService } from '../../core/services/theme.service';
       justify-content: space-between;
       align-items: center;
       height: 48px;
-      padding: 0 clamp(1rem, 3vw, 2.5rem);
+      min-height: 48px;
+      padding: 0 clamp(0.85rem, 3vw, 2.5rem);
       width: 100%;
+      max-width: 100vw;
       box-sizing: border-box;
+      flex-wrap: nowrap;
     }
 
     .yeezy-nav__left {
       display: flex;
       align-items: center;
-      flex: 1;
+      flex: 1 1 0;
+      min-width: 0;
     }
 
     .yeezy-plus-btn {
@@ -209,20 +214,24 @@ import { ThemeService } from '../../core/services/theme.service';
       cursor: pointer;
       font-size: 1.5rem;
       line-height: 1;
-      padding: 0.25rem 0.5rem 0.25rem 0;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.15s ease, opacity 0.15s ease;
+      transition: opacity 0.15s ease;
     }
 
     .yeezy-plus-btn:hover {
       opacity: 0.7;
-      transform: scale(1.08);
     }
 
     .plus-icon {
       font-weight: 300;
+      line-height: 1;
+      display: block;
     }
 
     .yeezy-filter-icon-btn {
@@ -233,8 +242,11 @@ import { ThemeService } from '../../core/services/theme.service';
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 0.25rem 0.5rem;
-      margin-left: 0.25rem;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      margin-left: 0.2rem;
+      flex-shrink: 0;
       transition: color 0.15s ease, opacity 0.15s ease;
     }
 
@@ -247,7 +259,7 @@ import { ThemeService } from '../../core/services/theme.service';
       display: flex;
       align-items: center;
       justify-content: center;
-      flex: 1;
+      flex: 0 0 auto;
     }
 
     .yeezy-brand {
@@ -260,9 +272,11 @@ import { ThemeService } from '../../core/services/theme.service';
 
     .yeezy-logo {
       height: 18px;
+      min-height: 18px;
       width: auto;
       object-fit: contain;
       display: block;
+      flex-shrink: 0;
       transition: opacity 0.15s ease;
     }
 
@@ -274,8 +288,10 @@ import { ThemeService } from '../../core/services/theme.service';
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 1.25rem;
-      flex: 1;
+      gap: clamp(0.65rem, 2vw, 1.25rem);
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: nowrap;
       font-size: 0.75rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -288,7 +304,8 @@ import { ThemeService } from '../../core/services/theme.service';
       cursor: pointer;
       font-size: 0.72rem;
       letter-spacing: 0.08em;
-      padding: 0.25rem 0.4rem;
+      padding: 0.25rem 0.35rem;
+      flex-shrink: 0;
       transition: opacity 0.15s ease;
     }
 
