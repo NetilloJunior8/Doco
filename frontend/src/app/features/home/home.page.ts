@@ -308,61 +308,56 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       padding: 1.5rem clamp(1rem, 3.5vw, 3.5rem) calc(2rem + env(safe-area-inset-bottom, 0px));
     }
 
-    /* EXACT YEEZY 6-COLUMN GRID */
+    /* EXACT YEEZY ARCHIVE GRID (COMPACT NORMAL VIEW) */
     .yeezy-grid {
       display: grid;
       width: 100%;
       min-width: 0;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: clamp(1.5rem, 3vw, 3rem) clamp(1rem, 2vw, 2.5rem);
+      gap: clamp(1.25rem, 2.5vw, 2.5rem) clamp(0.75rem, 1.8vw, 2rem);
       box-sizing: border-box;
       margin-bottom: 5rem;
       contain: layout style;
     }
 
-    @media (max-width: 1400px) {
+    @media (max-width: 1280px) {
       .yeezy-grid {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
     }
 
-    @media (max-width: 1100px) {
+    @media (max-width: 900px) {
       .yeezy-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1.4rem 0.75rem;
       }
     }
 
-    @media (max-width: 800px) {
+    @media (max-width: 640px) {
       .yeezy-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 1.75rem 1rem;
+        gap: 1.25rem 0.5rem;
       }
     }
 
-    @media (max-width: 520px) {
-      .yeezy-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1.5rem 0.75rem;
-      }
-    }
-
-    /* ZOOMED GRID (3-COLUMN YEEZY VIEW) */
+    /* ZOOMED GRID (2X-3X LARGER GARMENT SHOWCASE AT EVERY SCREEN SIZE) */
     .yeezy-grid.is-zoomed {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: clamp(2.5rem, 4.5vw, 5rem) clamp(1.5rem, 3vw, 3.5rem);
+      gap: clamp(2rem, 4vw, 4rem) clamp(1.25rem, 2.5vw, 3rem);
     }
 
-    @media (max-width: 1000px) {
+    @media (max-width: 1280px) {
       .yeezy-grid.is-zoomed {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 2rem 1.25rem;
       }
     }
 
-    @media (max-width: 560px) {
+    @media (max-width: 640px) {
       .yeezy-grid.is-zoomed {
         grid-template-columns: minmax(0, 1fr);
-        gap: 2.25rem 1rem;
+        gap: 2rem 0;
+        padding: 0 0.5rem;
       }
     }
 

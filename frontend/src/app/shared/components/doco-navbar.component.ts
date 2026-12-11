@@ -26,7 +26,7 @@ import { ThemeService } from '../../core/services/theme.service';
             [attr.aria-label]="archiveView.isZoomedGrid() ? 'Vista normal de cuadrícula' : 'Ampliar prendas en cuadrícula'"
             [title]="archiveView.isZoomedGrid() ? 'Vista normal' : 'Ampliar prendas'"
           >
-            <span class="plus-icon">{{ archiveView.isZoomedGrid() ? '‹' : '+' }}</span>
+            <span class="plus-icon">{{ archiveView.isZoomedGrid() ? '−' : '+' }}</span>
           </button>
 
           <button
@@ -351,6 +351,10 @@ import { ThemeService } from '../../core/services/theme.service';
       border-bottom: 1px solid var(--border-strong);
       padding: 1.25rem clamp(1rem, 3vw, 2.5rem);
       box-sizing: border-box;
+      max-height: calc(100dvh - 48px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
       animation: yeezyFilterIn 0.16s ease-out;
     }
 

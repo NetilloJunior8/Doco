@@ -63,11 +63,13 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
               ‹
             </button>
 
-            <!-- Image Viewport with Preloaded Slides, Touch Swipe & Zoom -->
+            <!-- Image Viewport with Preloaded Slides, Touch Swipe & Interactive Zoom -->
             <div
               class="image-viewport"
               (touchstart)="onTouchStart($event)"
+              (touchmove)="onTouchMove($event)"
               (touchend)="onTouchEnd($event)"
+              (mousemove)="onMouseMove($event)"
               (click)="handleViewportClick()"
               [class.is-zoomed]="isZoomed()"
             >
@@ -77,6 +79,7 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
                   [alt]="itemTitle() + ' - ' + slide.type"
                   class="yeezy-slide-img"
                   [class.is-active]="currentSlideIndex() === i"
+                  [style.transformOrigin]="isZoomed() && currentSlideIndex() === i ? zoomOrigin() : '50% 50%'"
                   (error)="onImgError($event)"
                   [attr.loading]="i === 0 ? 'eager' : 'lazy'"
                   decoding="async"
@@ -96,6 +99,7 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
               <button
                 type="button"
                 class="zoom-toggle-btn font-mono"
+                [class.is-active]="isZoomed()"
                 (click)="$event.stopPropagation(); toggleZoom()"
                 [attr.aria-label]="isZoomed() ? 'Alejar' : 'Acercar'"
               >
@@ -262,8 +266,12 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
       }
     }
 
-    /* TOP BAR WITH < AND BAG */
+    /* TOP BAR WITH < AND BAG (ALWAYS FIXED AT TOP) */
     .yeezy-view__top {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--bg-void);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -372,9 +380,10 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
 
     .image-viewport.is-zoomed {
       cursor: zoom-out;
+      touch-action: none;
     }
 
-    /* ALL SLIDES PRELOADED & STACKED IN DOM FOR 0-STUTTER INSTANT FLIP */
+    /* ALL SLIDES STACKED IN DOM FOR INSTANT FLIP */
     .yeezy-slide-img {
       position: absolute;
       inset: 0;
@@ -382,8 +391,7 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
       height: 100%;
       object-fit: contain;
       opacity: 0;
-      transition: opacity 0.2s cubic-bezier(0.2, 0.8, 0.4, 1), transform 0.25s cubic-bezier(0.2, 0.8, 0.4, 1);
-      will-change: opacity, transform;
+      transition: opacity 0.18s ease, transform 0.2s ease;
       pointer-events: none;
     }
 
@@ -393,7 +401,7 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
     }
 
     .image-viewport.is-zoomed .yeezy-slide-img.is-active {
-      transform: scale(1.85);
+      transform: scale(2.1);
     }
 
     .slide-placeholder {
@@ -419,19 +427,24 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
       position: absolute;
       top: 8px;
       right: 8px;
-      background: transparent;
-      border: 1px solid var(--border-subtle);
-      color: var(--text-dim);
-      font-size: 0.58rem;
+      background: var(--bg-void);
+      border: 1px solid var(--border-strong);
+      color: var(--text-bone);
+      font-size: 0.6rem;
       letter-spacing: 0.1em;
-      padding: 3px 6px;
+      padding: 4px 8px;
       cursor: pointer;
-      z-index: 6;
-      transition: color 0.15s ease, border-color 0.15s ease;
+      z-index: 10;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .zoom-toggle-btn.is-active {
+      background: var(--text-bone);
+      color: var(--bg-void);
+      border-color: var(--text-bone);
     }
 
     .zoom-toggle-btn:hover {
-      color: var(--text-bone);
       border-color: var(--text-bone);
     }
 
@@ -754,47 +767,53 @@ export class DocoQuickViewComponent {
   });
   readonly itemMeasurements = computed(() => this.detail()?.measurements || '');
 
-  // PURE GARMENT SLIDES: FRONT & BACK USE TRANSPARENT CUTOUTS, ALL DETAILS USE PRISTINE ORIGINAL PHOTOS
+  readonly zoomOrigin = signal('50% 50%');
+
+  // PURE GARMENT SLIDES: PRESERVE ADMIN DATA/HTTP URLS, USE TRANSPARENT CUTOUTS FOR ARCHIVE ASSETS
   readonly slideList = computed<{ url: string; type: string }[]>(() => {
     const d = this.detail();
     const s = this.summary();
     const slides: { url: string; type: string }[] = [];
 
+    const isDirectUrl = (url: string) =>
+      url.startsWith('data:') ||
+      url.startsWith('blob:') ||
+      url.startsWith('http://') ||
+      url.startsWith('https://');
+
     const normalizeBase = (url: string) =>
-      url
-        .replace('_cutout.webp', '')
-        .replace('_mannequin_front.webp', '')
-        .replace('_mannequin_back.webp', '')
-        .replace('.webp', '');
+      isDirectUrl(url)
+        ? url
+        : url
+            .replace('_cutout.webp', '')
+            .replace('_mannequin_front.webp', '')
+            .replace('_mannequin_back.webp', '')
+            .replace('.webp', '');
+
+    const toDisplayUrl = (url: string) =>
+      isDirectUrl(url) || url.includes('_cutout.webp')
+        ? url
+        : `${normalizeBase(url)}_cutout.webp`;
 
     const images = d?.images || [];
 
     if (images.length > 0) {
       // 1. FRONT (Always first in LTR sequence)
       const prim = images[0];
-      const primUrl = prim.imageUrl.includes('_cutout.webp')
-        ? prim.imageUrl
-        : `${normalizeBase(prim.imageUrl)}_cutout.webp`;
-      slides.push({ url: primUrl, type: 'PRENDA // FRENTE' });
+      slides.push({ url: toDisplayUrl(prim.imageUrl), type: 'PRENDA // FRENTE' });
 
       // 2. BACK (If an explicit back view exists)
       const back = images.find((img) => img.altText?.toLowerCase().includes('espalda'));
       if (back && normalizeBase(back.imageUrl) !== normalizeBase(prim.imageUrl)) {
-        const backUrl = back.imageUrl.includes('_cutout.webp')
-          ? back.imageUrl
-          : `${normalizeBase(back.imageUrl)}_cutout.webp`;
-        slides.push({ url: backUrl, type: 'PRENDA // ESPALDA' });
+        slides.push({ url: toDisplayUrl(back.imageUrl), type: 'PRENDA // ESPALDA' });
       }
 
-      // 3. DETAILS: Transparent cutout photos with zero wooden table background
+      // 3. DETAILS
       images.forEach((img, idx) => {
         const b = normalizeBase(img.imageUrl);
         if (slides.some((sl) => normalizeBase(sl.url) === b)) return;
-        const detailUrl = img.imageUrl.includes('_cutout.webp')
-          ? img.imageUrl
-          : `${b}_cutout.webp`;
         slides.push({
-          url: detailUrl,
+          url: toDisplayUrl(img.imageUrl),
           type: img.altText ? img.altText.toUpperCase() : `DETALLE 0${idx + 1}`
         });
       });
@@ -802,14 +821,14 @@ export class DocoQuickViewComponent {
       const prim = s?.primaryImageUrl;
       if (prim) {
         slides.push({
-          url: prim.includes('_cutout.webp') ? prim : `${normalizeBase(prim)}_cutout.webp`,
+          url: toDisplayUrl(prim),
           type: 'PRENDA // FRENTE'
         });
       }
       const sec = s?.secondaryImageUrl;
       if (sec && normalizeBase(sec) !== (prim ? normalizeBase(prim) : '')) {
         slides.push({
-          url: sec.includes('_cutout.webp') ? sec : `${normalizeBase(sec)}_cutout.webp`,
+          url: toDisplayUrl(sec),
           type: 'PRENDA // ESPALDA'
         });
       }
@@ -841,6 +860,8 @@ export class DocoQuickViewComponent {
   handleViewportClick(): void {
     if (this.isZoomed()) {
       this.isZoomed.set(false);
+      this.zoomOrigin.set('50% 50%');
+      this.soundFx.playClick();
       return;
     }
     const total = this.slideList().length;
@@ -874,6 +895,7 @@ export class DocoQuickViewComponent {
     if (this.currentSlideIndex() > 0) {
       this.currentSlideIndex.update((i) => i - 1);
       this.isZoomed.set(false);
+      this.zoomOrigin.set('50% 50%');
       this.soundFx.playClick();
     }
   }
@@ -882,6 +904,7 @@ export class DocoQuickViewComponent {
     if (this.currentSlideIndex() < this.slideList().length - 1) {
       this.currentSlideIndex.update((i) => i + 1);
       this.isZoomed.set(false);
+      this.zoomOrigin.set('50% 50%');
       this.soundFx.playClick();
     }
   }
@@ -889,11 +912,24 @@ export class DocoQuickViewComponent {
   goToSlide(i: number): void {
     this.currentSlideIndex.set(i);
     this.isZoomed.set(false);
+    this.zoomOrigin.set('50% 50%');
     this.soundFx.playClick();
   }
 
   toggleZoom(): void {
-    this.isZoomed.update((v) => !v);
+    this.soundFx.playClick();
+    this.isZoomed.update((v) => {
+      if (v) this.zoomOrigin.set('50% 50%');
+      return !v;
+    });
+  }
+
+  onMouseMove(e: MouseEvent): void {
+    if (!this.isZoomed()) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    this.zoomOrigin.set(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
   }
 
   onTouchStart(e: TouchEvent): void {
@@ -903,7 +939,17 @@ export class DocoQuickViewComponent {
     }
   }
 
+  onTouchMove(e: TouchEvent): void {
+    if (!this.isZoomed() || e.touches.length !== 1) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const touch = e.touches[0];
+    const x = Math.max(0, Math.min(100, ((touch.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((touch.clientY - rect.top) / rect.height) * 100));
+    this.zoomOrigin.set(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
+  }
+
   onTouchEnd(e: TouchEvent): void {
+    if (this.isZoomed()) return;
     if (e.changedTouches.length === 1) {
       const deltaX = e.changedTouches[0].clientX - this.touchStartX;
       const deltaY = e.changedTouches[0].clientY - this.touchStartY;
