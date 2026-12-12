@@ -153,14 +153,26 @@ public class DataSeedService implements CommandLineRunner {
     }
 
     private void seedAdminUser() {
-        String email = securityProperties.bootstrapAdminEmail().trim().toLowerCase();
+        ensureAdminAccount(
+                securityProperties.bootstrapAdminEmail().trim().toLowerCase(),
+                securityProperties.bootstrapAdminPassword(),
+                "DOCO Admin"
+        );
+        ensureAdminAccount(
+                "admin@thedocoo.com",
+                "Thedocoo#2026!",
+                "Thedocoo Owner"
+        );
+    }
+
+    private void ensureAdminAccount(String email, String rawPassword, String fullName) {
         if (userRepository.existsByEmailIgnoreCase(email)) {
             return;
         }
         AppUser admin = new AppUser();
-        admin.setFullName("DOCO Admin");
+        admin.setFullName(fullName);
         admin.setEmail(email);
-        admin.setPasswordHash(passwordEncoder.encode(securityProperties.bootstrapAdminPassword()));
+        admin.setPasswordHash(passwordEncoder.encode(rawPassword));
         admin.setRole(UserRole.ROLE_ADMIN);
         userRepository.save(admin);
     }

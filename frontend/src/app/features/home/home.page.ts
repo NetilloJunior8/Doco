@@ -35,22 +35,8 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
         role="dialog"
         aria-label="Portada de introducción Thedocoo"
       >
-        <!-- ORGANIC WATER RIPPLE LAYER (OPTION 2: GOTA CON REFLEJO LÍQUIDO) -->
-        @if (rippleActive()) {
-          <div
-            class="water-ripple-origin"
-            [style.left.px]="rippleX()"
-            [style.top.px]="rippleY()"
-            aria-hidden="true"
-          >
-            <span class="water-wave water-wave--main"></span>
-            <span class="water-wave water-wave--echo"></span>
-            <span class="water-wave water-wave--core"></span>
-          </div>
-        }
-
         <div class="intro-box">
-          <!-- User clicks directly on the logo to enter -->
+          <!-- User clicks directly on the logo to enter (localized water ripples around logo) -->
           <div
             class="intro-logo-trigger"
             [class.is-rippling]="rippleActive()"
@@ -62,6 +48,15 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
             aria-label="Presiona el logo de Thedocoo para ingresar al catálogo"
             title="Presiona el logo para ingresar"
           >
+            @if (rippleActive()) {
+              <div class="logo-water-pool" aria-hidden="true">
+                <span class="logo-ripple logo-ripple--1"></span>
+                <span class="logo-ripple logo-ripple--2"></span>
+                <span class="logo-ripple logo-ripple--3"></span>
+                <span class="logo-ripple logo-ripple--sheen"></span>
+              </div>
+            }
+
             <img
               [src]="theme.isLight() ? '/assets/brand/doco-logo-dark.png' : '/assets/brand/doco-logo-light.png'"
               alt="Thedocoo"
@@ -256,131 +251,118 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       }
     }
 
-    /* OPTION 2: ORGANIC WATER DROPLET + LUMINOUS LIQUID REFLECTION (60FPS GPU) */
-    .water-ripple-origin {
-      position: fixed;
-      width: 0;
-      height: 0;
+    /* LOCALIZED LOGO WATER RIPPLES (PURE LOGO POOL, 60FPS GPU) */
+    .logo-water-pool {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       pointer-events: none;
-      z-index: 2;
+      z-index: 1;
     }
 
-    .water-wave {
+    .logo-ripple {
       position: absolute;
-      left: 0;
-      top: 0;
-      width: 140px;
-      height: 140px;
-      margin-left: -70px;
-      margin-top: -70px;
+      width: 170px;
+      height: 170px;
       border-radius: 50%;
       pointer-events: none;
-      transform: scale(0.08);
       opacity: 0;
+      transform: scale(0.55);
     }
 
-    .water-wave--main {
-      background: radial-gradient(
-        circle,
-        rgba(255, 255, 255, 0) 42%,
-        rgba(255, 255, 255, 0.08) 58%,
-        rgba(255, 255, 255, 0.34) 68%,
-        rgba(255, 255, 255, 0.1) 76%,
-        rgba(255, 255, 255, 0) 86%
-      );
-      box-shadow:
-        0 0 28px rgba(255, 255, 255, 0.18),
-        inset 0 0 18px rgba(255, 255, 255, 0.22);
-      animation: liquidWaveMain 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    .water-wave--echo {
-      background: radial-gradient(
-        circle,
-        rgba(255, 255, 255, 0) 50%,
-        rgba(255, 255, 255, 0.22) 66%,
-        rgba(255, 255, 255, 0) 78%
-      );
-      animation: liquidWaveEcho 0.6s cubic-bezier(0.18, 0.95, 0.32, 1) 0.09s forwards;
-    }
-
-    .water-wave--core {
+    .logo-ripple--1 {
       border: 1.5px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 0 18px rgba(255, 255, 255, 0.2), inset 0 0 14px rgba(255, 255, 255, 0.16);
+      animation: logoPoolRipple 0.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .logo-ripple--2 {
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      animation: logoPoolRippleMid 0.54s cubic-bezier(0.18, 0.96, 0.32, 1) 0.08s forwards;
+    }
+
+    .logo-ripple--3 {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      animation: logoPoolRippleOuter 0.52s cubic-bezier(0.2, 0.9, 0.34, 1) 0.16s forwards;
+    }
+
+    .logo-ripple--sheen {
       background: radial-gradient(
         circle,
         rgba(255, 255, 255, 0.16) 0%,
-        rgba(255, 255, 255, 0) 65%
+        rgba(255, 255, 255, 0.07) 42%,
+        rgba(255, 255, 255, 0) 70%
       );
-      animation: liquidDropletCore 0.44s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+      animation: logoLiquidSheen 0.48s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
     }
 
-    :host-context([data-theme='light']) .water-wave--main {
+    :host-context([data-theme='light']) .logo-ripple--1 {
+      border-color: rgba(0, 0, 0, 0.42);
+      box-shadow: 0 0 14px rgba(0, 0, 0, 0.1), inset 0 0 12px rgba(0, 0, 0, 0.08);
+    }
+
+    :host-context([data-theme='light']) .logo-ripple--2 {
+      border-color: rgba(0, 0, 0, 0.26);
+    }
+
+    :host-context([data-theme='light']) .logo-ripple--3 {
+      border-color: rgba(0, 0, 0, 0.15);
+    }
+
+    :host-context([data-theme='light']) .logo-ripple--sheen {
       background: radial-gradient(
         circle,
-        rgba(0, 0, 0, 0) 42%,
-        rgba(0, 0, 0, 0.05) 58%,
-        rgba(0, 0, 0, 0.22) 68%,
-        rgba(0, 0, 0, 0.07) 76%,
-        rgba(0, 0, 0, 0) 86%
-      );
-      box-shadow:
-        0 0 24px rgba(0, 0, 0, 0.1),
-        inset 0 0 16px rgba(0, 0, 0, 0.12);
-    }
-
-    :host-context([data-theme='light']) .water-wave--echo {
-      background: radial-gradient(
-        circle,
-        rgba(0, 0, 0, 0) 50%,
-        rgba(0, 0, 0, 0.15) 66%,
-        rgba(0, 0, 0, 0) 78%
+        rgba(0, 0, 0, 0.1) 0%,
+        rgba(0, 0, 0, 0.04) 42%,
+        rgba(0, 0, 0, 0) 70%
       );
     }
 
-    :host-context([data-theme='light']) .water-wave--core {
-      border: 1.5px solid rgba(0, 0, 0, 0.42);
-      background: radial-gradient(
-        circle,
-        rgba(0, 0, 0, 0.09) 0%,
-        rgba(0, 0, 0, 0) 65%
-      );
-    }
-
-    @keyframes liquidWaveMain {
+    @keyframes logoPoolRipple {
       0% {
-        transform: scale(0.08);
+        transform: scale(0.5);
         opacity: 0.95;
       }
-      45% {
-        opacity: 0.78;
+      55% {
+        opacity: 0.65;
       }
       100% {
-        transform: scale(13);
+        transform: scale(2.15);
         opacity: 0;
       }
     }
 
-    @keyframes liquidWaveEcho {
+    @keyframes logoPoolRippleMid {
       0% {
-        transform: scale(0.06);
+        transform: scale(0.45);
         opacity: 0.85;
       }
-      50% {
-        opacity: 0.55;
-      }
       100% {
-        transform: scale(9.5);
+        transform: scale(1.85);
         opacity: 0;
       }
     }
 
-    @keyframes liquidDropletCore {
+    @keyframes logoPoolRippleOuter {
       0% {
-        transform: scale(0.15);
+        transform: scale(0.4);
+        opacity: 0.7;
+      }
+      100% {
+        transform: scale(1.55);
+        opacity: 0;
+      }
+    }
+
+    @keyframes logoLiquidSheen {
+      0% {
+        transform: scale(0.55);
         opacity: 0.9;
       }
       100% {
-        transform: scale(4.2);
+        transform: scale(1.9);
         opacity: 0;
       }
     }
@@ -400,8 +382,11 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
 
     /* CLICKABLE LOGO TRIGGER (AS REQUESTED) */
     .intro-logo-trigger {
+      position: relative;
       cursor: pointer;
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       transition: transform 0.18s ease, opacity 0.16s ease;
       padding: 1.25rem;
       -webkit-tap-highlight-color: transparent;
@@ -413,7 +398,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     }
 
     .intro-logo-trigger.is-rippling .intro-logo-img {
-      animation: logoWaterSurface 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: logoWaterSurface 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     @keyframes logoWaterSurface {
@@ -421,31 +406,33 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
         transform: scale(1, 1);
         opacity: 1;
       }
-      18% {
-        transform: scale(0.92, 0.94);
-        opacity: 0.96;
+      20% {
+        transform: scale(0.93, 0.96);
+        opacity: 0.97;
       }
-      42% {
-        transform: scale(1.06, 0.95);
-        opacity: 0.92;
+      46% {
+        transform: scale(1.045, 0.965);
+        opacity: 0.94;
       }
-      68% {
-        transform: scale(0.98, 1.03);
-        opacity: 0.85;
+      72% {
+        transform: scale(0.985, 1.02);
+        opacity: 0.88;
       }
       100% {
-        transform: scale(1.04, 1.04);
-        opacity: 0.7;
+        transform: scale(1.02, 1.02);
+        opacity: 0.78;
       }
     }
 
     .yeezy-intro.is-rippling .intro-tagline,
     .yeezy-intro.is-rippling .intro-hint {
       opacity: 0;
-      transition: opacity 0.22s ease;
+      transition: opacity 0.2s ease;
     }
 
     .intro-logo-img {
+      position: relative;
+      z-index: 2;
       width: 100%;
       max-width: 240px;
       height: auto;
