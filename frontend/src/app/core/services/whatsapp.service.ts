@@ -40,11 +40,11 @@ export class WhatsAppService {
     if (customer) {
       const originLabel =
         customer.isMexico === false
-          ? 'Otro país (Envío Internacional)'
-          : 'México (Nacional / Culiacán)';
+          ? 'Otro estado o país (Envío)'
+          : 'Culiacán, Sinaloa (Entrega local)';
       lines.push(`*ORIGEN DEL PEDIDO:* ${originLabel}`);
       if (customer.countryOrRegion?.trim()) {
-        lines.push(`*Ciudad / País:* ${customer.countryOrRegion.trim()}`);
+        lines.push(`*Ubicación / Referencia:* ${customer.countryOrRegion.trim()}`);
       }
       if (customer.name?.trim()) {
         lines.push(`*Cliente:* ${customer.name.trim()}`);

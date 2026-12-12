@@ -35,11 +35,40 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
       <div class="admin-topbar">
         <doco-section-header
           eyebrow="CONSOLA DEL DUEÑO // THEDOCOO"
-          title="INVENTARIO, FOTOS, STOCK Y PRECIOS"
+          title="INVENTARIO, FOTOS, STOCK, TALLAS Y PRECIOS"
         />
         <div class="admin-top-actions font-mono">
           <a routerLink="/" class="top-btn">VER CATÁLOGO →</a>
           <button type="button" class="top-btn top-btn--logout" (click)="logout()">CERRAR SESIÓN</button>
+        </div>
+      </div>
+
+      <!-- LIVE CLOUD SYNC STATUS BANNER -->
+      <div class="sync-banner font-mono" [class.is-warning]="!auth.isServerAuthenticated() || customCatalog.syncStatus() === 'error'">
+        <div class="sync-info">
+          <strong class="sync-label">
+            @if (!auth.isServerAuthenticated()) {
+              SINCRONIZACIÓN PAUSADA (SESIÓN LOCAL)
+            } @else if (customCatalog.syncStatus() === 'syncing') {
+              SINCRONIZANDO CON EL SERVIDOR...
+            } @else if (customCatalog.syncStatus() === 'error') {
+              ERROR DE CONEXIÓN AL SERVIDOR
+            } @else {
+              SERVIDOR EN VIVO CONECTADO
+            }
+          </strong>
+          <span class="sync-desc">{{ customCatalog.syncMessage() }}</span>
+        </div>
+        <div class="sync-actions">
+          @if (!auth.isServerAuthenticated()) {
+            <button type="button" class="mini-btn" (click)="reconnectAdmin()">
+              RECONECTAR SESIÓN →
+            </button>
+          } @else {
+            <button type="button" class="mini-btn mini-btn--zero" (click)="refreshFromServer()">
+              ACTUALIZAR ESTADO
+            </button>
+          }
         </div>
       </div>
 
@@ -156,12 +185,12 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
         </button>
       </form>
 
-      <!-- ALL PRODUCTS STOCK, PRICE & DELETE MANAGER -->
+      <!-- ALL PRODUCTS STOCK, PRICE, SIZE & DELETE MANAGER -->
       <div class="inventory-section font-mono">
         <div class="inv-header">
           <div>
-            <h3>STOCK, PRECIOS Y PRENDAS ({{ filteredInventory().length }})</h3>
-            <p class="inv-sub">Edita stock o precio en cualquier prenda, o elimínala del catálogo. Stock = 0 se muestra en gris y tachado.</p>
+            <h3>STOCK, TALLAS, PRECIOS Y PRENDAS ({{ filteredInventory().length }})</h3>
+            <p class="inv-sub">Edita stock, talla o precio en cualquier prenda y pulsa GUARDAR para publicarlo en vivo a todos los dispositivos. Stock = 0 se muestra en gris y tachado.</p>
           </div>
           <div class="inv-actions-top">
             <input
@@ -188,7 +217,7 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
             <div class="inv-row" [class.is-zero]="item.stock === 0">
               <img [src]="item.images[0]?.imageUrl" [alt]="item.sku" class="inv-thumb" />
               <div class="inv-meta">
-                <strong class="inv-sku">{{ item.sku }}</strong>
+                <strong class="inv-sku">{{ item.sku }} · TALLA {{ item.sizeLabel }}</strong>
                 <span class="inv-title">{{ item.title }}</span>
               </div>
 
@@ -211,17 +240,35 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
                     [value]="item.priceMxn"
                   />
                 </label>
+                <label class="mini-field mini-field--size">
+                  <span>TALLA</span>
+                  <input
+                    #sizeInput
+                    type="text"
+                    maxlength="16"
+                    [value]="item.sizeLabel"
+                    list="doco-sizes"
+                  />
+                </label>
+                <button
+                  type="button"
+                  class="mini-btn mini-btn--zero"
+                  (click)="cycleSize(item.sku, item.stock, priceInput.value, sizeInput.value)"
+                  title="Cambiar talla rápidamente (S → M → L → XL → XXL → OS)"
+                >
+                  TALLA ↻
+                </button>
                 <button
                   type="button"
                   class="mini-btn"
-                  (click)="saveStockAndPrice(item.sku, stockInput.value, priceInput.value)"
+                  (click)="saveItemChanges(item.sku, stockInput.value, priceInput.value, sizeInput.value)"
                 >
                   GUARDAR
                 </button>
                 <button
                   type="button"
                   class="mini-btn mini-btn--zero"
-                  (click)="toggleZeroStock(item.sku, item.stock, priceInput.value)"
+                  (click)="toggleZeroStock(item.sku, item.stock, priceInput.value, sizeInput.value)"
                 >
                   {{ item.stock === 0 ? 'ACTIVAR (1)' : 'AGOTAR (0)' }}
                 </button>
@@ -236,6 +283,15 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
             </div>
           }
         </div>
+        <datalist id="doco-sizes">
+          <option value="XS"></option>
+          <option value="S"></option>
+          <option value="M"></option>
+          <option value="L"></option>
+          <option value="XL"></option>
+          <option value="XXL"></option>
+          <option value="OS"></option>
+        </datalist>
       </div>
     </section>
   `,
@@ -265,6 +321,39 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
     .top-btn--logout {
       color: var(--text-muted);
       border-color: var(--border-subtle);
+    }
+    .sync-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.85rem 1.1rem;
+      margin-bottom: 1.5rem;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+    }
+    .sync-banner.is-warning {
+      border-color: var(--text-bone);
+      background: var(--bg-void);
+    }
+    .sync-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    .sync-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      color: var(--text-bone);
+    }
+    .sync-desc {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+    .mini-field--size input {
+      width: 66px;
+      text-transform: uppercase;
     }
     .section-sub {
       margin: 0 0 1.25rem;
@@ -476,7 +565,7 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
   `]
 })
 export class AdminPageComponent implements OnInit {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly catalogService = inject(CatalogService);
   private readonly checkoutService = inject(CheckoutService);
@@ -556,36 +645,68 @@ export class AdminPageComponent implements OnInit {
     this.uploadedImages.update((prev) => prev.filter((_, i) => i !== index));
   }
 
-  protected saveStockAndPrice(sku: string, rawStock: string, rawPrice: string): void {
+  private readonly sizeCycleOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'OS'];
+
+  protected saveItemChanges(sku: string, rawStock: string, rawPrice: string, rawSize: string): void {
     if (!this.auth.isAdmin()) return;
     const stock = Math.max(0, Number(rawStock) || 0);
     const priceMxn = Math.max(0, Number(rawPrice) || 0);
-    this.customCatalog.setOverride(sku, { stock, priceMxn });
-    this.inventoryFeedback.set(`Actualizado ${sku}: Stock = ${stock}, Precio = $${priceMxn} MXN`);
+    const sizeLabel = (rawSize || '').trim().toUpperCase() || 'L';
+    this.inventoryFeedback.set(`Guardando ${sku} en el servidor...`);
+    this.customCatalog.setOverride(sku, { stock, priceMxn, sizeLabel }, (_synced, msg) => {
+      this.inventoryFeedback.set(msg);
+    });
   }
 
-  protected toggleZeroStock(sku: string, currentStock: number, rawPrice: string): void {
+  protected cycleSize(sku: string, currentStock: number, rawPrice: string, currentSize: string): void {
+    if (!this.auth.isAdmin()) return;
+    const clean = (currentSize || 'L').trim().toUpperCase();
+    const idx = this.sizeCycleOrder.indexOf(clean);
+    const nextSize = this.sizeCycleOrder[(idx + 1) % this.sizeCycleOrder.length];
+    const priceMxn = Math.max(0, Number(rawPrice) || 0);
+    this.inventoryFeedback.set(`Actualizando talla de ${sku} a ${nextSize}...`);
+    this.customCatalog.setOverride(sku, { stock: currentStock, priceMxn, sizeLabel: nextSize }, (_synced, msg) => {
+      this.inventoryFeedback.set(msg);
+    });
+  }
+
+  protected toggleZeroStock(sku: string, currentStock: number, rawPrice: string, rawSize: string): void {
     if (!this.auth.isAdmin()) return;
     const nextStock = currentStock === 0 ? 1 : 0;
     const priceMxn = Math.max(0, Number(rawPrice) || 0);
-    this.customCatalog.setOverride(sku, { stock: nextStock, priceMxn });
+    const sizeLabel = (rawSize || '').trim().toUpperCase() || undefined;
     this.inventoryFeedback.set(
-      nextStock === 0
-        ? `${sku} marcado como AGOTADO (en gris y tachado).`
-        : `${sku} reactivado con Stock = 1.`
+      nextStock === 0 ? `Marcando ${sku} como AGOTADO en el servidor...` : `Reactivando ${sku} en el servidor...`
     );
+    this.customCatalog.setOverride(sku, { stock: nextStock, priceMxn, sizeLabel }, (_synced, msg) => {
+      this.inventoryFeedback.set(msg);
+    });
   }
 
   protected deletePiece(id: number, sku: string): void {
     if (!this.auth.isAdmin()) return;
-    this.customCatalog.removeProductBySkuOrId(id, sku);
-    this.inventoryFeedback.set(`Prenda ${sku} eliminada del catálogo.`);
+    this.inventoryFeedback.set(`Eliminando ${sku} del catálogo público...`);
+    this.customCatalog.removeProductBySkuOrId(id, sku, (_synced, msg) => {
+      this.inventoryFeedback.set(msg);
+    });
   }
 
   protected restoreDeleted(): void {
     if (!this.auth.isAdmin()) return;
-    this.customCatalog.restoreAllHidden();
-    this.inventoryFeedback.set('Prendas base restauradas en el catálogo.');
+    this.inventoryFeedback.set('Restaurando prendas en el servidor...');
+    this.customCatalog.restoreAllHidden((_synced, msg) => {
+      this.inventoryFeedback.set(msg);
+    });
+  }
+
+  protected refreshFromServer(): void {
+    this.inventoryFeedback.set('Actualizando inventario desde el servidor...');
+    this.customCatalog.syncFromServer();
+  }
+
+  protected reconnectAdmin(): void {
+    this.auth.logout();
+    this.router.navigateByUrl('/auth');
   }
 
   protected createPiece(): void {
@@ -601,7 +722,7 @@ export class AdminPageComponent implements OnInit {
     }
 
     this.saving.set(true);
-    this.feedback.set('');
+    this.feedback.set('Publicando prenda en el servidor...');
 
     const sanitize = (s: string) => s.replace(/[<>]/g, '').trim();
     const cat = this.categories().find((c) => c.id === this.categoryId) || FALLBACK_CATEGORIES[0];
@@ -643,38 +764,16 @@ export class AdminPageComponent implements OnInit {
       images
     };
 
-    this.customCatalog.addProduct(newProduct);
+    this.customCatalog.addProduct(newProduct, (_synced, msg) => {
+      this.feedback.set(msg);
+      this.saving.set(false);
+    });
 
-    this.checkoutService
-      .createAdminProduct({
-        sku: cleanSku,
-        title: newProduct.title,
-        description: newProduct.description,
-        priceMxn: newProduct.priceMxn,
-        compareAtPriceMxn: null,
-        sizeLabel: newProduct.sizeLabel,
-        measurements: newProduct.measurements || 'Verificadas por Thedocoo',
-        styleEra: newProduct.styleEra,
-        conditionGrade: newProduct.conditionGrade,
-        stock: newProduct.stock,
-        dropTag: newProduct.dropTag || 'NEW DROP',
-        featured: true,
-        categoryId: cat.id,
-        brandId: br.id,
-        imageUrls: photos
-      })
-      .subscribe({
-        next: () => {},
-        error: () => {}
-      });
-
-    this.feedback.set(`Pieza publicada en el catálogo: ${newProduct.title} (${newProduct.sku})`);
     this.sku = '';
     this.title = '';
     this.description = '';
     this.imageUrl = '';
     this.uploadedImages.set([]);
-    this.saving.set(false);
   }
 
   protected logout(): void {

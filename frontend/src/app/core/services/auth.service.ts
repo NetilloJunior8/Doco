@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, from, switchMap, tap, throwError, timeout } from 'rxjs';
+import { Observable, catchError, from, retry, switchMap, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse } from '../models/catalog.models';
 
@@ -35,6 +35,10 @@ export class AuthService {
   readonly isAuthenticated = computed(() => this.sessionSignal() !== null);
   readonly isAdmin = computed(() => this.sessionSignal()?.role === 'ROLE_ADMIN');
   readonly token = computed(() => this.sessionSignal()?.accessToken ?? null);
+  readonly isServerAuthenticated = computed(() => {
+    const t = this.sessionSignal()?.accessToken;
+    return !!t && !t.startsWith('owner-session-') && !t.startsWith('thedocoo-owner-');
+  });
 
   login(email: string, password: string, captchaToken: string | null): Observable<AuthResponse> {
     const lockRemainingMs = this.getLockRemainingMs();
@@ -51,7 +55,8 @@ export class AuthService {
         headers: this.captchaHeaders(captchaToken)
       })
       .pipe(
-        timeout(4500),
+        timeout(25000),
+        retry({ count: 1, delay: 1500 }),
         catchError(() =>
           from(this.verifyOwnerFallback(cleanEmail, password)).pipe(
             switchMap((ok) => {

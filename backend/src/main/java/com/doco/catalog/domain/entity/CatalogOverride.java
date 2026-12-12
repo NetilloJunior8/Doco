@@ -26,6 +26,9 @@ public class CatalogOverride {
     @Column(name = "price_mxn")
     private Integer priceMxn;
 
+    @Column(name = "size_label", length = 32)
+    private String sizeLabel;
+
     @Column(name = "hidden", nullable = false)
     private boolean hidden = false;
 
@@ -65,6 +68,14 @@ public class CatalogOverride {
 
     public void setPriceMxn(Integer priceMxn) {
         this.priceMxn = priceMxn;
+    }
+
+    public String getSizeLabel() {
+        return sizeLabel;
+    }
+
+    public void setSizeLabel(String sizeLabel) {
+        this.sizeLabel = sizeLabel;
     }
 
     public boolean isHidden() {

@@ -111,7 +111,7 @@ import { formatMxn } from '../../core/utils/formatters';
               </div>
             </div>
 
-            <!-- Origin Country Selector: Mexico vs Otro Pais -->
+            <!-- Origin Location Selector: Culiacán vs Otro Estado o País -->
             <div class="origin-box">
               <span class="origin-label">UBICACIÓN DEL PEDIDO:</span>
               <div class="origin-pills">
@@ -121,7 +121,7 @@ import { formatMxn } from '../../core/utils/formatters';
                   [class.is-active]="isMexico()"
                   (click)="setOrigin(true)"
                 >
-                  MÉXICO
+                  CULIACÁN
                 </button>
                 <button
                   type="button"
@@ -129,7 +129,7 @@ import { formatMxn } from '../../core/utils/formatters';
                   [class.is-active]="!isMexico()"
                   (click)="setOrigin(false)"
                 >
-                  OTRO PAÍS
+                  OTRO ESTADO O PAÍS
                 </button>
               </div>
               <input
@@ -137,7 +137,7 @@ import { formatMxn } from '../../core/utils/formatters';
                 class="origin-input font-mono"
                 [value]="countryOrRegion()"
                 (input)="onLocationInput($event)"
-                [placeholder]="isMexico() ? 'Ciudad / Estado (ej. Culiacán, CDMX...)' : 'País y Ciudad (ej. USA, España...)'"
+                [placeholder]="isMexico() ? 'Colonia / Punto de entrega en Culiacán...' : 'Estado o País y Ciudad (ej. CDMX, USA...)'"
                 maxlength="80"
               />
             </div>

@@ -46,7 +46,7 @@ public class CatalogLiveStateController {
         List<CatalogOverride> all = overrideRepository.findAll();
         all.sort(Comparator.comparing(CatalogOverride::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder())));
 
-        Map<String, Map<String, Integer>> overrides = new LinkedHashMap<>();
+        Map<String, Map<String, Object>> overrides = new LinkedHashMap<>();
         List<String> hiddenSkus = new ArrayList<>();
         List<JsonNode> customProducts = new ArrayList<>();
 
@@ -54,10 +54,11 @@ public class CatalogLiveStateController {
             if (entry.isHidden()) {
                 hiddenSkus.add(entry.getSku());
             }
-            if (entry.getStock() != null || entry.getPriceMxn() != null) {
-                Map<String, Integer> ov = new LinkedHashMap<>();
+            if (entry.getStock() != null || entry.getPriceMxn() != null || (entry.getSizeLabel() != null && !entry.getSizeLabel().isBlank())) {
+                Map<String, Object> ov = new LinkedHashMap<>();
                 if (entry.getStock() != null) ov.put("stock", entry.getStock());
                 if (entry.getPriceMxn() != null) ov.put("priceMxn", entry.getPriceMxn());
+                if (entry.getSizeLabel() != null && !entry.getSizeLabel().isBlank()) ov.put("sizeLabel", entry.getSizeLabel());
                 overrides.put(entry.getSku(), ov);
             }
             if (entry.getCustomProductJson() != null && !entry.getCustomProductJson().isBlank() && !entry.isHidden()) {
@@ -97,15 +98,23 @@ public class CatalogLiveStateController {
         if (payload.containsKey("priceMxn") && payload.get("priceMxn") instanceof Number n) {
             entity.setPriceMxn(Math.max(0, n.intValue()));
         }
+        if (payload.containsKey("sizeLabel") && payload.get("sizeLabel") instanceof String s && !s.isBlank()) {
+            String cleanSize = s.trim().toUpperCase().replaceAll("[^A-Z0-9 /.-]", "");
+            if (cleanSize.length() > 16) cleanSize = cleanSize.substring(0, 16);
+            if (!cleanSize.isBlank()) {
+                entity.setSizeLabel(cleanSize);
+            }
+        }
         entity.setUpdatedAt(Instant.now());
         overrideRepository.save(entity);
 
-        return ResponseEntity.ok(Map.of(
-                "sku", cleanSku,
-                "stock", entity.getStock() != null ? entity.getStock() : -1,
-                "priceMxn", entity.getPriceMxn() != null ? entity.getPriceMxn() : -1,
-                "synced", true
-        ));
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("sku", cleanSku);
+        res.put("stock", entity.getStock() != null ? entity.getStock() : -1);
+        res.put("priceMxn", entity.getPriceMxn() != null ? entity.getPriceMxn() : -1);
+        res.put("sizeLabel", entity.getSizeLabel() != null ? entity.getSizeLabel() : "");
+        res.put("synced", true);
+        return ResponseEntity.ok(res);
     }
 
     @PutMapping("/api/v1/admin/live-state/hidden/{sku}")

@@ -16,7 +16,7 @@ services:
       - key: SPRING_PROFILE
         value: sqlite
       - key: APP_CORS_ORIGINS
-        value: "https://*.vercel.app,http://localhost:4200"
+        value: "https://*.vercel.app,https://thedocoo.com,https://www.thedocoo.com,http://localhost:4200"
       - key: JWT_SECRET
         generateValue: true
       - key: CAPTCHA_ENABLED
