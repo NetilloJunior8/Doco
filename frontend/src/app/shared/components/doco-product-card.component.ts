@@ -84,34 +84,27 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       content-visibility: auto;
       contain-intrinsic-size: auto 210px;
       contain: layout style;
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.4, 1);
     }
 
-    @media (hover: hover) {
-      .yeezy-item {
-        transition: transform 0.16s ease;
-      }
-
-      .yeezy-item:hover {
-        transform: translateY(-2px);
-      }
-
-      .yeezy-item:hover .yeezy-item__img {
-        transform: scale(1.03);
-      }
-
-      .yeezy-item:hover .yeezy-item__img--back {
-        opacity: 1;
-      }
-
-      .yeezy-item:hover:has(.yeezy-item__img--back) .yeezy-item__img--front {
-        opacity: 0;
-      }
+    .yeezy-item:hover,
+    .yeezy-item:active {
+      transform: translateY(-3px);
     }
 
-    @media (hover: none) {
-      .yeezy-item__img--back {
-        display: none;
-      }
+    .yeezy-item:hover .yeezy-item__img,
+    .yeezy-item:active .yeezy-item__img {
+      transform: scale(1.04);
+    }
+
+    .yeezy-item:hover .yeezy-item__img--back,
+    .yeezy-item:active .yeezy-item__img--back {
+      opacity: 1;
+    }
+
+    .yeezy-item:hover:has(.yeezy-item__img--back) .yeezy-item__img--front,
+    .yeezy-item:active:has(.yeezy-item__img--back) .yeezy-item__img--front {
+      opacity: 0;
     }
 
     .yeezy-item.is-out-of-stock .yeezy-item__img {
@@ -141,7 +134,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       height: 100%;
       object-fit: contain;
       display: block;
-      transition: opacity 0.18s ease, transform 0.18s ease;
+      transition: opacity 0.2s cubic-bezier(0.2, 0.8, 0.4, 1), transform 0.2s cubic-bezier(0.2, 0.8, 0.4, 1);
       pointer-events: none;
     }
 
