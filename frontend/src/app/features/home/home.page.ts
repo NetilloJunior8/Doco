@@ -177,7 +177,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
               </div>
             </div>
             <button type="button" class="modal-btn font-mono" (click)="openWhatsApp()">
-              <span>CONSULTAR POR WHATSAPP (+52 667 203 3174)</span>
+              <span>CONSULTAR POR WHATSAPP (+52 667 127 8576)</span>
               <span>↗</span>
             </button>
           </div>

@@ -238,7 +238,10 @@ export class CustomCatalogService {
     if (nextOverride.priceMxn !== undefined) payload['price_mxn'] = nextOverride.priceMxn;
     if (nextOverride.sizeLabel) payload['size_label'] = nextOverride.sizeLabel;
 
-    const sizePart = nextOverride.sizeLabel ? ` · Talla ${nextOverride.sizeLabel}` : '';
+    const readableSizes = nextOverride.sizeLabel
+      ? nextOverride.sizeLabel.replace(/^SIZES:/, '').split(',').filter(Boolean).join('/') || 'AGOTADO'
+      : '';
+    const sizePart = readableSizes ? ` · Tallas ${readableSizes}` : '';
     const successMsg = `Guardado en vivo ${sku}: Stock ${nextOverride.stock ?? '-'} · $${nextOverride.priceMxn ?? '-'} MXN${sizePart}`;
 
     this.upsertRow(

@@ -79,7 +79,7 @@ public class WhatsappReservationGateway implements PaymentGateway {
                 "WA-" + order.getOrderNumber(),
                 url,
                 OrderStatus.RESERVED_WHATSAPP,
-                "Pieza apartada con éxito. Envía el mensaje generado a WhatsApp (667 203 3174) para recibir los datos de transferencia o depósito OXXO."
+                "Pieza apartada con éxito. Envía el mensaje generado a WhatsApp (667 127 8576) para recibir los datos de transferencia o depósito OXXO."
         );
     }
 

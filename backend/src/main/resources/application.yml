@@ -67,7 +67,7 @@ app:
     default-provider: TRANSFER_WHATSAPP
     free-shipping-threshold-mxn: 2500.00
     flat-shipping-fee-mxn: 180.00
-    whatsapp-phone: ${DOCO_WHATSAPP_PHONE:526672033174}
+    whatsapp-phone: ${DOCO_WHATSAPP_PHONE:526671278576}
     mercado-pago-access-token: ${MP_ACCESS_TOKEN:}
     mercado-pago-webhook-secret: ${MP_WEBHOOK_SECRET:}
     stripe-secret-key: ${STRIPE_SECRET_KEY:}

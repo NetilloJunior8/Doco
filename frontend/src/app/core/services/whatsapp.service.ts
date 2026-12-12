@@ -18,9 +18,9 @@ export interface CustomerShippingInfo {
 
 @Injectable({ providedIn: 'root' })
 export class WhatsAppService {
-  readonly phoneNumber = environment.whatsappPhone || '526672033174';
-  readonly displayPhone = '667 203 3174';
-  readonly fullDisplayPhone = '+52 667 203 3174';
+  readonly phoneNumber = environment.whatsappPhone || '526671278576';
+  readonly displayPhone = '667 127 8576';
+  readonly fullDisplayPhone = '+52 667 127 8576';
 
   /**
    * Generates a clean, high-conversion WhatsApp link for direct cart checkout or reservation.

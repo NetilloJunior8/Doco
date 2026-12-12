@@ -77,7 +77,9 @@ export class CartService {
     let added = false;
 
     this.itemsSignal.update((current) => {
-      const idx = current.findIndex((i) => i.product.id === product.id);
+      const idx = current.findIndex(
+        (i) => i.product.id === product.id && i.product.sizeLabel === product.sizeLabel
+      );
       if (idx === -1) {
         added = true;
         return [...current, { product, quantity: Math.min(quantity, product.stock) }];
@@ -94,24 +96,28 @@ export class CartService {
     return added;
   }
 
-  updateQuantity(productId: number, quantity: number): void {
+  updateQuantity(productId: number, quantity: number, sizeLabel?: string): void {
     this.soundFx.playClick();
     if (quantity <= 0) {
-      this.removeItem(productId);
+      this.removeItem(productId, sizeLabel);
       return;
     }
     this.itemsSignal.update((current) =>
       current.map((item) =>
-        item.product.id === productId
+        item.product.id === productId && (!sizeLabel || item.product.sizeLabel === sizeLabel)
           ? { ...item, quantity: Math.min(quantity, item.product.stock) }
           : item
       )
     );
   }
 
-  removeItem(productId: number): void {
+  removeItem(productId: number, sizeLabel?: string): void {
     this.soundFx.playClick();
-    this.itemsSignal.update((current) => current.filter((item) => item.product.id !== productId));
+    this.itemsSignal.update((current) =>
+      current.filter(
+        (item) => !(item.product.id === productId && (!sizeLabel || item.product.sizeLabel === sizeLabel))
+      )
+    );
   }
 
   clear(): void {

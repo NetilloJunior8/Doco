@@ -46,7 +46,7 @@ import { formatMxn } from '../../core/utils/formatters';
               </button>
             </div>
           } @else {
-            @for (item of cart.items(); track item.product.id) {
+            @for (item of cart.items(); track item.product.id + '_' + item.product.sizeLabel) {
               <article class="bag-item">
                 <div class="bag-item__media">
                   <img
@@ -71,14 +71,14 @@ import { formatMxn } from '../../core/utils/formatters';
                     <div class="qty-stepper">
                       <button
                         type="button"
-                        (click)="cart.updateQuantity(item.product.id, item.quantity - 1)"
+                        (click)="cart.updateQuantity(item.product.id, item.quantity - 1, item.product.sizeLabel)"
                         aria-label="Disminuir cantidad"
                       >-</button>
                       <span>{{ item.quantity }}</span>
                       <button
                         type="button"
                         [disabled]="item.quantity >= item.product.stock"
-                        (click)="cart.updateQuantity(item.product.id, item.quantity + 1)"
+                        (click)="cart.updateQuantity(item.product.id, item.quantity + 1, item.product.sizeLabel)"
                         aria-label="Aumentar cantidad"
                       >+</button>
                     </div>
@@ -86,7 +86,7 @@ import { formatMxn } from '../../core/utils/formatters';
                     <button
                       type="button"
                       class="remove-link"
-                      (click)="cart.removeItem(item.product.id)"
+                      (click)="cart.removeItem(item.product.id, item.product.sizeLabel)"
                     >
                       [ QUITAR ]
                     </button>
@@ -153,7 +153,7 @@ import { formatMxn } from '../../core/utils/formatters';
             </button>
 
             <div class="drawer__trust font-mono">
-              <span>RESPUESTA DIRECTA // +52 667 203 3174</span>
+              <span>RESPUESTA DIRECTA // +52 667 127 8576</span>
             </div>
           </footer>
         }

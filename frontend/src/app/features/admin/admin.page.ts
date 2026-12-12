@@ -14,6 +14,13 @@ import { FALLBACK_BRANDS, FALLBACK_CATEGORIES } from '../../core/services/catalo
 import { CatalogService } from '../../core/services/catalog.service';
 import { CheckoutService } from '../../core/services/checkout.service';
 import { CustomCatalogService } from '../../core/services/custom-catalog.service';
+import {
+  STANDARD_SIZES,
+  StandardSize,
+  encodeAvailableSizes,
+  formatSizesSummary,
+  parseAvailableSizes
+} from '../../core/utils/size-availability';
 import { DocoSectionHeaderComponent } from '../../shared/components/doco-section-header.component';
 
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -217,11 +224,29 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
             <div class="inv-row" [class.is-zero]="item.stock === 0">
               <img [src]="item.images[0]?.imageUrl" [alt]="item.sku" class="inv-thumb" />
               <div class="inv-meta">
-                <strong class="inv-sku">{{ item.sku }} · TALLA {{ item.sizeLabel }}</strong>
+                <strong class="inv-sku">{{ item.sku }} · TALLAS: {{ formatSizes(item.sizeLabel, item.stock) }}</strong>
                 <span class="inv-title">{{ item.title }}</span>
               </div>
 
               <div class="inv-controls">
+                <div class="size-toggle-group" role="group" aria-label="Disponibilidad por talla">
+                  <span class="size-group-label">TALLAS (CLIC PARA AGOTAR)</span>
+                  <div class="size-toggle-pills">
+                    @for (sz of standardSizes; track sz) {
+                      <button
+                        type="button"
+                        class="size-toggle-btn"
+                        [class.is-available]="isSizeEnabled(item, sz)"
+                        [class.is-agotada]="!isSizeEnabled(item, sz)"
+                        (click)="toggleSizeAvailability(item, sz, priceInput.value)"
+                        [title]="isSizeEnabled(item, sz) ? 'Talla ' + sz + ' disponible (clic para agotar)' : 'Talla ' + sz + ' agotada (clic para activar)'"
+                      >
+                        {{ sz }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
                 <label class="mini-field">
                   <span>STOCK</span>
                   <input
@@ -240,35 +265,17 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
                     [value]="item.priceMxn"
                   />
                 </label>
-                <label class="mini-field mini-field--size">
-                  <span>TALLA</span>
-                  <input
-                    #sizeInput
-                    type="text"
-                    maxlength="16"
-                    [value]="item.sizeLabel"
-                    list="doco-sizes"
-                  />
-                </label>
-                <button
-                  type="button"
-                  class="mini-btn mini-btn--zero"
-                  (click)="cycleSize(item.sku, item.stock, priceInput.value, sizeInput.value)"
-                  title="Cambiar talla rápidamente (S → M → L → XL → XXL → OS)"
-                >
-                  TALLA ↻
-                </button>
                 <button
                   type="button"
                   class="mini-btn"
-                  (click)="saveItemChanges(item.sku, stockInput.value, priceInput.value, sizeInput.value)"
+                  (click)="saveItemChanges(item.sku, stockInput.value, priceInput.value, item.sizeLabel)"
                 >
                   GUARDAR
                 </button>
                 <button
                   type="button"
                   class="mini-btn mini-btn--zero"
-                  (click)="toggleZeroStock(item.sku, item.stock, priceInput.value, sizeInput.value)"
+                  (click)="toggleZeroStock(item.sku, item.stock, priceInput.value, item.sizeLabel)"
                 >
                   {{ item.stock === 0 ? 'ACTIVAR (1)' : 'AGOTAR (0)' }}
                 </button>
@@ -283,15 +290,6 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
             </div>
           }
         </div>
-        <datalist id="doco-sizes">
-          <option value="XS"></option>
-          <option value="S"></option>
-          <option value="M"></option>
-          <option value="L"></option>
-          <option value="XL"></option>
-          <option value="XXL"></option>
-          <option value="OS"></option>
-        </datalist>
       </div>
     </section>
   `,
@@ -351,9 +349,43 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
       font-size: 0.68rem;
       color: var(--text-muted);
     }
-    .mini-field--size input {
-      width: 66px;
-      text-transform: uppercase;
+    .size-toggle-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .size-group-label {
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+    .size-toggle-pills {
+      display: inline-flex;
+      gap: 0.3rem;
+    }
+    .size-toggle-btn {
+      width: 34px;
+      height: 30px;
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+    }
+    .size-toggle-btn.is-available {
+      background: var(--text-bone);
+      color: var(--bg-void);
+      border-color: var(--text-bone);
+    }
+    .size-toggle-btn.is-agotada {
+      background: transparent;
+      color: var(--text-dim);
+      border-color: var(--border-subtle);
+      text-decoration: line-through;
+      opacity: 0.45;
     }
     .section-sub {
       margin: 0 0 1.25rem;
@@ -645,40 +677,69 @@ export class AdminPageComponent implements OnInit {
     this.uploadedImages.update((prev) => prev.filter((_, i) => i !== index));
   }
 
-  private readonly sizeCycleOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'OS'];
+  protected readonly standardSizes = STANDARD_SIZES;
 
-  protected saveItemChanges(sku: string, rawStock: string, rawPrice: string, rawSize: string): void {
+  protected formatSizes(sizeLabel: string, stock: number): string {
+    return formatSizesSummary(sizeLabel, stock);
+  }
+
+  protected isSizeEnabled(item: ProductDetail, sz: StandardSize): boolean {
+    return parseAvailableSizes(item.sizeLabel, item.stock).includes(sz);
+  }
+
+  protected toggleSizeAvailability(item: ProductDetail, sz: StandardSize, rawPrice: string): void {
+    if (!this.auth.isAdmin()) return;
+    const current = parseAvailableSizes(item.sizeLabel, item.stock);
+    const exists = current.includes(sz);
+    const nextSizes: StandardSize[] = exists
+      ? current.filter((s) => s !== sz)
+      : [...current, sz];
+
+    const encoded = encodeAvailableSizes(nextSizes);
+    const priceMxn = Math.max(0, Number(rawPrice) || item.priceMxn || 0);
+    // If admin turns OFF all sizes, mark garment out-of-stock (0); if turning ON a size from 0 stock, restore stock to 1
+    const nextStock = nextSizes.length === 0 ? 0 : item.stock === 0 ? 1 : item.stock;
+
+    this.inventoryFeedback.set(
+      exists
+        ? `Marcando talla ${sz} de ${item.sku} como AGOTADA en Supabase...`
+        : `Activando talla ${sz} de ${item.sku} en Supabase...`
+    );
+
+    this.customCatalog.setOverride(
+      item.sku,
+      { stock: nextStock, priceMxn, sizeLabel: encoded },
+      (_synced, msg) => {
+        this.inventoryFeedback.set(msg);
+      }
+    );
+  }
+
+  protected saveItemChanges(sku: string, rawStock: string, rawPrice: string, currentSizeLabel: string): void {
     if (!this.auth.isAdmin()) return;
     const stock = Math.max(0, Number(rawStock) || 0);
     const priceMxn = Math.max(0, Number(rawPrice) || 0);
-    const sizeLabel = (rawSize || '').trim().toUpperCase() || 'L';
-    this.inventoryFeedback.set(`Guardando ${sku} en el servidor...`);
+    const sizeLabel = currentSizeLabel || encodeAvailableSizes(STANDARD_SIZES);
+    this.inventoryFeedback.set(`Guardando ${sku} en Supabase...`);
     this.customCatalog.setOverride(sku, { stock, priceMxn, sizeLabel }, (_synced, msg) => {
       this.inventoryFeedback.set(msg);
     });
   }
 
-  protected cycleSize(sku: string, currentStock: number, rawPrice: string, currentSize: string): void {
-    if (!this.auth.isAdmin()) return;
-    const clean = (currentSize || 'L').trim().toUpperCase();
-    const idx = this.sizeCycleOrder.indexOf(clean);
-    const nextSize = this.sizeCycleOrder[(idx + 1) % this.sizeCycleOrder.length];
-    const priceMxn = Math.max(0, Number(rawPrice) || 0);
-    this.inventoryFeedback.set(`Actualizando talla de ${sku} a ${nextSize}...`);
-    this.customCatalog.setOverride(sku, { stock: currentStock, priceMxn, sizeLabel: nextSize }, (_synced, msg) => {
-      this.inventoryFeedback.set(msg);
-    });
-  }
-
-  protected toggleZeroStock(sku: string, currentStock: number, rawPrice: string, rawSize: string): void {
+  protected toggleZeroStock(sku: string, currentStock: number, rawPrice: string, currentSizeLabel: string): void {
     if (!this.auth.isAdmin()) return;
     const nextStock = currentStock === 0 ? 1 : 0;
     const priceMxn = Math.max(0, Number(rawPrice) || 0);
-    const sizeLabel = (rawSize || '').trim().toUpperCase() || undefined;
+    const nextSizeLabel =
+      nextStock === 0
+        ? encodeAvailableSizes([])
+        : parseAvailableSizes(currentSizeLabel, 1).length > 0
+          ? currentSizeLabel
+          : encodeAvailableSizes(STANDARD_SIZES);
     this.inventoryFeedback.set(
-      nextStock === 0 ? `Marcando ${sku} como AGOTADO en el servidor...` : `Reactivando ${sku} en el servidor...`
+      nextStock === 0 ? `Marcando ${sku} como AGOTADO en Supabase...` : `Reactivando ${sku} en Supabase...`
     );
-    this.customCatalog.setOverride(sku, { stock: nextStock, priceMxn, sizeLabel }, (_synced, msg) => {
+    this.customCatalog.setOverride(sku, { stock: nextStock, priceMxn, sizeLabel: nextSizeLabel }, (_synced, msg) => {
       this.inventoryFeedback.set(msg);
     });
   }

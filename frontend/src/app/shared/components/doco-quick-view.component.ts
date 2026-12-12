@@ -13,6 +13,11 @@ import { QuickViewService } from '../../core/services/quick-view.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
 import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatters';
+import {
+  STANDARD_SIZES,
+  StandardSize,
+  parseAvailableSizes
+} from '../../core/utils/size-availability';
 
 @Component({
   selector: 'doco-quick-view',
@@ -161,11 +166,30 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
               <span>{{ itemTitle() }}</span>
             </div>
             <div class="yeezy-talla">
-              <span>TALLA {{ itemSize() }}</span>
-              <span class="sep">·</span>
-              <span>{{ itemStock() > 0 ? (itemStock() === 1 ? '1-OF-1 DISPONIBLE' : itemStock() + ' EN STOCK') : 'AGOTADO' }}</span>
+              <span>{{ isSoldOut() ? 'AGOTADO' : (itemStock() === 1 ? 'DISPONIBLE' : itemStock() + ' EN STOCK') }}</span>
               <span class="sep">·</span>
               <span class="yeezy-price">{{ itemPriceFormatted() }}</span>
+            </div>
+
+            <!-- CUSTOMER SIZE SELECTOR (S / M / L WITH PER-SIZE AVAILABILITY) -->
+            <div class="size-selector" role="radiogroup" aria-label="Seleccionar talla">
+              <span class="size-selector__label">TALLA:</span>
+              <div class="size-selector__pills">
+                @for (sz of standardSizes; track sz) {
+                  <button
+                    type="button"
+                    class="size-pill"
+                    [class.is-selected]="selectedSize() === sz && isSizeAvailable(sz)"
+                    [class.is-soldout]="!isSizeAvailable(sz)"
+                    [disabled]="!isSizeAvailable(sz)"
+                    (click)="selectSize(sz)"
+                    [attr.aria-checked]="selectedSize() === sz"
+                    [attr.aria-label]="'Talla ' + sz + (isSizeAvailable(sz) ? ' disponible' : ' agotada')"
+                  >
+                    <span>{{ sz }}</span>
+                  </button>
+                }
+              </div>
             </div>
           </div>
 
@@ -176,16 +200,17 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
               type="button"
               class="yeezy-btn-add"
               [class.is-added]="recentlyAdded()"
-              [disabled]="itemStock() === 0"
+              [disabled]="isSoldOut()"
               (click)="addToBag()"
             >
-              {{ itemStock() === 0 ? 'AGOTADO (SIN STOCK)' : (recentlyAdded() ? 'AGREGADA A LA BOLSA' : 'AGREGAR A LA BOLSA') }}
+              {{ isSoldOut() ? 'AGOTADO (SIN STOCK)' : (recentlyAdded() ? 'AGREGADA A LA BOLSA (' + selectedSize() + ')' : 'AGREGAR A LA BOLSA · ' + selectedSize()) }}
             </button>
 
             <!-- Direct WhatsApp Order Button -->
             <button
               type="button"
               class="yeezy-btn-wa"
+              [disabled]="isSoldOut()"
               (click)="orderWhatsApp()"
             >
               <span>PEDIR POR WHATSAPP</span>
@@ -229,7 +254,7 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
                 </div>
                 <div class="info-line">
                   <span class="info-k">WHATSAPP OFICIAL:</span>
-                  <span class="info-v">+52 667 203 3174</span>
+                  <span class="info-v">+52 667 127 8576</span>
                 </div>
               </div>
             }
@@ -563,6 +588,63 @@ import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatte
       font-weight: 700;
     }
 
+    /* CUSTOMER S / M / L SIZE SELECTOR */
+    .size-selector {
+      margin-top: 1.05rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .size-selector__label {
+      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .size-selector__pills {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+    }
+
+    .size-pill {
+      min-width: 48px;
+      height: 36px;
+      padding: 0 0.75rem;
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      color: var(--text-bone);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .size-pill:hover:not(:disabled) {
+      border-color: var(--text-bone);
+    }
+
+    .size-pill.is-selected {
+      background: var(--text-bone);
+      color: var(--bg-void);
+      border-color: var(--text-bone);
+    }
+
+    .size-pill.is-soldout,
+    .size-pill:disabled {
+      opacity: 0.34;
+      text-decoration: line-through;
+      border-color: var(--border-subtle);
+      color: var(--text-dim);
+      cursor: not-allowed;
+    }
+
     .yeezy-view.is-out-of-stock .yeezy-slide-img {
       filter: grayscale(100%) opacity(0.48);
     }
@@ -688,19 +770,20 @@ export class DocoQuickViewComponent {
   private readonly soundFx = inject(SoundFxService);
   private readonly whatsapp = inject(WhatsAppService);
 
+  readonly standardSizes = STANDARD_SIZES;
   readonly currentSlideIndex = signal(0);
   readonly isZoomed = signal(false);
   readonly infoExpanded = signal(false);
   readonly recentlyAdded = signal(false);
+  readonly selectedSize = signal<StandardSize>('M');
 
   // Touch Swipe tracking
   private touchStartX = 0;
   private touchStartY = 0;
-  private lockedScrollY = 0;
   private isBodyLocked = false;
 
   constructor() {
-    // Reset slide, zoom, and info every time a product is opened and lock background scroll on iOS
+    // Reset slide, zoom, and info every time a product is opened and auto-pick first available size
     effect(() => {
       if (this.quickView.isOpen()) {
         this.currentSlideIndex.set(0);
@@ -709,6 +792,13 @@ export class DocoQuickViewComponent {
         this.lockBodyScroll();
       } else {
         this.unlockBodyScroll();
+      }
+    }, { allowSignalWrites: true });
+
+    effect(() => {
+      const avail = this.availableSizes();
+      if (avail.length > 0 && !avail.includes(this.selectedSize())) {
+        this.selectedSize.set(avail[0]);
       }
     }, { allowSignalWrites: true });
   }
@@ -737,8 +827,22 @@ export class DocoQuickViewComponent {
   });
 
   readonly itemTitle = computed(() => this.summary()?.title || '');
-  readonly itemSize = computed(() => this.summary()?.sizeLabel || 'UNISIZE');
+  readonly itemSize = computed(() => this.detail()?.sizeLabel ?? this.summary()?.sizeLabel ?? 'M');
   readonly itemStock = computed(() => this.detail()?.stock ?? this.summary()?.stock ?? 1);
+  readonly availableSizes = computed<StandardSize[]>(() =>
+    parseAvailableSizes(this.itemSize(), this.itemStock())
+  );
+  readonly isSoldOut = computed(() => this.itemStock() === 0 || this.availableSizes().length === 0);
+
+  isSizeAvailable(sz: StandardSize): boolean {
+    return this.availableSizes().includes(sz);
+  }
+
+  selectSize(sz: StandardSize): void {
+    if (!this.isSizeAvailable(sz)) return;
+    this.selectedSize.set(sz);
+    this.soundFx.playClick();
+  }
   readonly itemPriceFormatted = computed(() => {
     const price = this.detail()?.priceMxn ?? this.summary()?.priceMxn ?? 0;
     return price > 0 ? formatMxn(price) : 'PRECIO VÍA WHATSAPP';
@@ -968,8 +1072,15 @@ export class DocoQuickViewComponent {
 
   addToBag(): void {
     const sum = this.summary();
-    if (!sum) return;
-    this.cart.addItem(sum);
+    if (!sum || this.isSoldOut()) return;
+    const chosenSize = this.selectedSize();
+    const pricedSummary: ProductSummary = {
+      ...sum,
+      sizeLabel: chosenSize,
+      priceMxn: this.detail()?.priceMxn ?? sum.priceMxn,
+      stock: this.itemStock()
+    };
+    this.cart.addItem(pricedSummary);
     this.recentlyAdded.set(true);
     this.soundFx.playChime();
     setTimeout(() => this.recentlyAdded.set(false), 2000);
@@ -977,9 +1088,9 @@ export class DocoQuickViewComponent {
 
   orderWhatsApp(): void {
     const sum = this.summary();
-    if (!sum) return;
+    if (!sum || this.isSoldOut()) return;
     const price = this.detail()?.priceMxn ?? sum.priceMxn;
-    const url = this.whatsapp.generatePieceInquiryUrl(sum.title, sum.sku, sum.sizeLabel, price);
+    const url = this.whatsapp.generatePieceInquiryUrl(sum.title, sum.sku, this.selectedSize(), price);
     this.soundFx.playClick();
     this.whatsapp.openUrl(url);
   }
