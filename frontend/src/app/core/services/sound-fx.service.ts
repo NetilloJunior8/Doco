@@ -136,16 +136,24 @@ export class SoundFxService {
         gain.gain.value = gainLevel;
         source.connect(gain);
         gain.connect(ctx.destination);
+        source.onended = () => {
+          try {
+            source.disconnect();
+            gain.disconnect();
+          } catch {
+            // ignore
+          }
+        };
         source.start(0);
       } catch {
         // ignore
       }
     };
 
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(trigger).catch(() => {});
-    } else {
+    if (ctx.state === 'running') {
       trigger();
+    } else {
+      ctx.resume().then(trigger).catch(() => {});
     }
   }
 

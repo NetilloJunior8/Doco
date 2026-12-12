@@ -18,6 +18,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
     <article
       class="yeezy-item"
       [class.is-out-of-stock]="product().stock === 0"
+      [class.has-back]="!!product().secondaryImageUrl"
       (click)="handleClick()"
       role="button"
       tabindex="0"
@@ -102,8 +103,8 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       opacity: 1;
     }
 
-    .yeezy-item:hover:has(.yeezy-item__img--back) .yeezy-item__img--front,
-    .yeezy-item:active:has(.yeezy-item__img--back) .yeezy-item__img--front {
+    .yeezy-item.has-back:hover .yeezy-item__img--front,
+    .yeezy-item.has-back:active .yeezy-item__img--front {
       opacity: 0;
     }
 

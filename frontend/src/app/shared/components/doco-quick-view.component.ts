@@ -715,25 +715,15 @@ export class DocoQuickViewComponent {
 
   private lockBodyScroll(): void {
     if (this.isBodyLocked || typeof document === 'undefined') return;
-    this.lockedScrollY = window.scrollY || window.pageYOffset || 0;
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${this.lockedScrollY}px`;
-    document.body.style.left = '0';
-    document.body.style.right = '0';
-    document.body.style.width = '100%';
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
     this.isBodyLocked = true;
   }
 
   private unlockBodyScroll(): void {
     if (!this.isBodyLocked || typeof document === 'undefined') return;
-    document.body.style.position = '';
-    document.body.style.top = '';
-    document.body.style.left = '';
-    document.body.style.right = '';
-    document.body.style.width = '';
+    document.documentElement.style.overflow = '';
     document.body.style.overflow = '';
-    window.scrollTo(0, this.lockedScrollY);
     this.isBodyLocked = false;
   }
 

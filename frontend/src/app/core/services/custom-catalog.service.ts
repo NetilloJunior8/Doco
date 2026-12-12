@@ -50,6 +50,8 @@ export class CustomCatalogService {
     return combined.map((p) => this.applyOverride(p, map[p.sku]));
   });
 
+  private lastSyncSignature = '';
+
   constructor() {
     this.syncFromServer();
     this.setupLiveSyncListeners();
@@ -64,6 +66,13 @@ export class CustomCatalogService {
         const serverHidden = Array.isArray(state.hiddenSkus) ? state.hiddenSkus : [];
         const serverCustom = Array.isArray(state.customProducts) ? state.customProducts : [];
 
+        const signature = JSON.stringify({ o: serverOverrides, h: serverHidden, c: serverCustom.map((p) => `${p.sku}:${p.stock}:${p.priceMxn}`) });
+        this.isSyncedWithServer.set(true);
+        if (signature === this.lastSyncSignature) {
+          return;
+        }
+        this.lastSyncSignature = signature;
+
         this.overrides.set(serverOverrides);
         this.saveOverrides(serverOverrides);
 
@@ -72,8 +81,6 @@ export class CustomCatalogService {
 
         this.customProducts.set(serverCustom);
         this.saveToStorage(serverCustom);
-
-        this.isSyncedWithServer.set(true);
       },
       error: () => {
         // Keep cached local state seamlessly when backend is unreachable

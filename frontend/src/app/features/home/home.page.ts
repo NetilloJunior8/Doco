@@ -36,7 +36,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
         aria-label="Portada de introducción Thedocoo"
       >
         <div class="intro-box">
-          <!-- User clicks directly on the logo to enter (localized water ripples around logo) -->
+          <!-- User clicks directly on the logo to enter (pure logo liquid water shimmer & blink) -->
           <div
             class="intro-logo-trigger"
             [class.is-rippling]="rippleActive()"
@@ -49,12 +49,41 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
             title="Presiona el logo para ingresar"
           >
             @if (rippleActive()) {
-              <div class="logo-water-pool" aria-hidden="true">
-                <span class="logo-ripple logo-ripple--1"></span>
-                <span class="logo-ripple logo-ripple--2"></span>
-                <span class="logo-ripple logo-ripple--3"></span>
-                <span class="logo-ripple logo-ripple--sheen"></span>
-              </div>
+              <svg class="water-filter-svg" aria-hidden="true">
+                <defs>
+                  <filter id="doco-water-ripple" x="-15%" y="-15%" width="130%" height="130%">
+                    <feTurbulence
+                      type="fractalNoise"
+                      baseFrequency="0.025 0.065"
+                      numOctaves="2"
+                      seed="3"
+                      result="noise"
+                    >
+                      <animate
+                        attributeName="baseFrequency"
+                        values="0.015 0.04;0.045 0.11;0.02 0.05"
+                        dur="0.44s"
+                        fill="freeze"
+                      />
+                    </feTurbulence>
+                    <feDisplacementMap
+                      in="SourceGraphic"
+                      in2="noise"
+                      scale="0"
+                      xChannelSelector="R"
+                      yChannelSelector="G"
+                    >
+                      <animate
+                        attributeName="scale"
+                        values="0;22;10;16;0"
+                        dur="0.44s"
+                        fill="freeze"
+                      />
+                    </feDisplacementMap>
+                  </filter>
+                </defs>
+              </svg>
+              <span class="logo-water-glint" aria-hidden="true"></span>
             }
 
             <img
@@ -251,118 +280,54 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       }
     }
 
-    /* LOCALIZED LOGO WATER RIPPLES (PURE LOGO POOL, 60FPS GPU) */
-    .logo-water-pool {
+    /* PURE LOGO LIQUID WATER SHIMMER & BLINK (ONLY ON THE LOGO ITSELF) */
+    .water-filter-svg {
       position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 0;
+      height: 0;
       pointer-events: none;
-      z-index: 1;
     }
 
-    .logo-ripple {
+    .logo-water-glint {
       position: absolute;
-      width: 170px;
-      height: 170px;
+      inset: 12%;
       border-radius: 50%;
       pointer-events: none;
+      z-index: 3;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(255, 255, 255, 0.28) 0%,
+        rgba(255, 255, 255, 0.08) 42%,
+        rgba(255, 255, 255, 0) 72%
+      );
       opacity: 0;
-      transform: scale(0.55);
+      animation: logoWaterGlint 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    .logo-ripple--1 {
-      border: 1.5px solid rgba(255, 255, 255, 0.55);
-      box-shadow: 0 0 18px rgba(255, 255, 255, 0.2), inset 0 0 14px rgba(255, 255, 255, 0.16);
-      animation: logoPoolRipple 0.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    .logo-ripple--2 {
-      border: 1px solid rgba(255, 255, 255, 0.36);
-      animation: logoPoolRippleMid 0.54s cubic-bezier(0.18, 0.96, 0.32, 1) 0.08s forwards;
-    }
-
-    .logo-ripple--3 {
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      animation: logoPoolRippleOuter 0.52s cubic-bezier(0.2, 0.9, 0.34, 1) 0.16s forwards;
-    }
-
-    .logo-ripple--sheen {
+    :host-context([data-theme='light']) .logo-water-glint {
       background: radial-gradient(
-        circle,
-        rgba(255, 255, 255, 0.16) 0%,
-        rgba(255, 255, 255, 0.07) 42%,
-        rgba(255, 255, 255, 0) 70%
-      );
-      animation: logoLiquidSheen 0.48s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
-    }
-
-    :host-context([data-theme='light']) .logo-ripple--1 {
-      border-color: rgba(0, 0, 0, 0.42);
-      box-shadow: 0 0 14px rgba(0, 0, 0, 0.1), inset 0 0 12px rgba(0, 0, 0, 0.08);
-    }
-
-    :host-context([data-theme='light']) .logo-ripple--2 {
-      border-color: rgba(0, 0, 0, 0.26);
-    }
-
-    :host-context([data-theme='light']) .logo-ripple--3 {
-      border-color: rgba(0, 0, 0, 0.15);
-    }
-
-    :host-context([data-theme='light']) .logo-ripple--sheen {
-      background: radial-gradient(
-        circle,
-        rgba(0, 0, 0, 0.1) 0%,
-        rgba(0, 0, 0, 0.04) 42%,
-        rgba(0, 0, 0, 0) 70%
+        ellipse at center,
+        rgba(0, 0, 0, 0.16) 0%,
+        rgba(0, 0, 0, 0.05) 42%,
+        rgba(0, 0, 0, 0) 72%
       );
     }
 
-    @keyframes logoPoolRipple {
+    @keyframes logoWaterGlint {
       0% {
-        transform: scale(0.5);
+        transform: scale(0.65);
+        opacity: 0;
+      }
+      28% {
+        transform: scale(1.08);
         opacity: 0.95;
       }
-      55% {
-        opacity: 0.65;
+      60% {
+        transform: scale(0.96);
+        opacity: 0.45;
       }
       100% {
-        transform: scale(2.15);
-        opacity: 0;
-      }
-    }
-
-    @keyframes logoPoolRippleMid {
-      0% {
-        transform: scale(0.45);
-        opacity: 0.85;
-      }
-      100% {
-        transform: scale(1.85);
-        opacity: 0;
-      }
-    }
-
-    @keyframes logoPoolRippleOuter {
-      0% {
-        transform: scale(0.4);
-        opacity: 0.7;
-      }
-      100% {
-        transform: scale(1.55);
-        opacity: 0;
-      }
-    }
-
-    @keyframes logoLiquidSheen {
-      0% {
-        transform: scale(0.55);
-        opacity: 0.9;
-      }
-      100% {
-        transform: scale(1.9);
+        transform: scale(1.35);
         opacity: 0;
       }
     }
@@ -398,36 +363,41 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     }
 
     .intro-logo-trigger.is-rippling .intro-logo-img {
-      animation: logoWaterSurface 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      filter: url(#doco-water-ripple);
+      animation: logoWaterBlink 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    @keyframes logoWaterSurface {
+    @keyframes logoWaterBlink {
       0% {
         transform: scale(1, 1);
         opacity: 1;
       }
-      20% {
-        transform: scale(0.93, 0.96);
-        opacity: 0.97;
+      16% {
+        transform: scale(0.93, 0.97);
+        opacity: 0.38;
       }
-      46% {
-        transform: scale(1.045, 0.965);
-        opacity: 0.94;
+      34% {
+        transform: scale(1.05, 0.95);
+        opacity: 1;
       }
-      72% {
-        transform: scale(0.985, 1.02);
-        opacity: 0.88;
+      54% {
+        transform: scale(0.97, 1.03);
+        opacity: 0.52;
+      }
+      76% {
+        transform: scale(1.02, 0.99);
+        opacity: 0.96;
       }
       100% {
-        transform: scale(1.02, 1.02);
-        opacity: 0.78;
+        transform: scale(1.04, 1.04);
+        opacity: 0.85;
       }
     }
 
     .yeezy-intro.is-rippling .intro-tagline,
     .yeezy-intro.is-rippling .intro-hint {
       opacity: 0;
-      transition: opacity 0.2s ease;
+      transition: opacity 0.18s ease;
     }
 
     .intro-logo-img {
@@ -815,13 +785,13 @@ export class HomePageComponent {
 
     setTimeout(() => {
       this.introLeaving.set(true);
-    }, 300);
+    }, 260);
 
     setTimeout(() => {
       this.archiveView.closeIntro();
       this.introLeaving.set(false);
       this.rippleActive.set(false);
-    }, 580);
+    }, 480);
   }
 
   resetFilters(): void {

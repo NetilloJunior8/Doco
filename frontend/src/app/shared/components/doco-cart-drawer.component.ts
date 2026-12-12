@@ -190,8 +190,8 @@ import { formatMxn } from '../../core/utils/formatters';
       flex-direction: column;
       overscroll-behavior: contain;
       touch-action: pan-y;
-      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
-      animation: slide-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
+      contain: layout style;
+      animation: slide-in 0.13s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .drawer__head {
@@ -567,8 +567,8 @@ import { formatMxn } from '../../core/utils/formatters';
     }
 
     @keyframes slide-in {
-      from { transform: translateX(100%); }
-      to { transform: translateX(0); }
+      from { transform: translate3d(100%, 0, 0); }
+      to { transform: translate3d(0, 0, 0); }
     }
   `]
 })
@@ -579,7 +579,6 @@ export class DocoCartDrawerComponent implements OnDestroy {
 
   protected readonly isMexico = signal(true);
   protected readonly countryOrRegion = signal('');
-  private lockedScrollY = 0;
   private isBodyLocked = false;
 
   constructor() {
@@ -640,25 +639,15 @@ export class DocoCartDrawerComponent implements OnDestroy {
 
   private lockBodyScroll(): void {
     if (this.isBodyLocked || typeof document === 'undefined') return;
-    this.lockedScrollY = window.scrollY || window.pageYOffset || 0;
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${this.lockedScrollY}px`;
-    document.body.style.left = '0';
-    document.body.style.right = '0';
-    document.body.style.width = '100%';
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
     this.isBodyLocked = true;
   }
 
   private unlockBodyScroll(): void {
     if (!this.isBodyLocked || typeof document === 'undefined') return;
-    document.body.style.position = '';
-    document.body.style.top = '';
-    document.body.style.left = '';
-    document.body.style.right = '';
-    document.body.style.width = '';
+    document.documentElement.style.overflow = '';
     document.body.style.overflow = '';
-    window.scrollTo(0, this.lockedScrollY);
     this.isBodyLocked = false;
   }
 }
