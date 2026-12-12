@@ -30,24 +30,43 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     @if (archiveView.isIntroOpen()) {
       <div
         class="yeezy-intro"
+        [class.is-rippling]="rippleActive()"
         [class.is-leaving]="introLeaving()"
         role="dialog"
         aria-label="Portada de introducción Thedocoo"
       >
+        <!-- ORGANIC WATER RIPPLE LAYER (OPTION 2: GOTA CON REFLEJO LÍQUIDO) -->
+        @if (rippleActive()) {
+          <div
+            class="water-ripple-origin"
+            [style.left.px]="rippleX()"
+            [style.top.px]="rippleY()"
+            aria-hidden="true"
+          >
+            <span class="water-wave water-wave--main"></span>
+            <span class="water-wave water-wave--echo"></span>
+            <span class="water-wave water-wave--core"></span>
+          </div>
+        }
+
         <div class="intro-box">
           <!-- User clicks directly on the logo to enter -->
           <div
             class="intro-logo-trigger"
-            (click)="enterArchive()"
+            [class.is-rippling]="rippleActive()"
+            (click)="enterArchive($event)"
+            (keydown.enter)="enterArchive($event)"
+            (keydown.space)="enterArchive($event)"
             role="button"
             tabindex="0"
-            aria-label="Pulsar el logotipo de Thedocoo para ingresar al catálogo"
-            title="Pulsar para entrar"
+            aria-label="Presiona el logo de Thedocoo para ingresar al catálogo"
+            title="Presiona el logo para ingresar"
           >
             <img
               [src]="theme.isLight() ? '/assets/brand/doco-logo-dark.png' : '/assets/brand/doco-logo-light.png'"
               alt="Thedocoo"
               class="intro-logo-img"
+              draggable="false"
             />
           </div>
 
@@ -56,7 +75,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
           </div>
 
           <div class="intro-hint font-mono">
-            <span>PRESIONA PARA INGRESAR</span>
+            <span>PRESIONA EL LOGO PARA INGRESAR</span>
           </div>
         </div>
       </div>
@@ -222,7 +241,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     }
 
     .yeezy-intro.is-leaving {
-      animation: introFadeOut 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+      animation: introFadeOut 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     @keyframes introFadeOut {
@@ -232,12 +251,143 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       }
       to {
         opacity: 0;
-        transform: scale(1.02);
+        transform: scale(1.03);
         pointer-events: none;
       }
     }
 
+    /* OPTION 2: ORGANIC WATER DROPLET + LUMINOUS LIQUID REFLECTION (60FPS GPU) */
+    .water-ripple-origin {
+      position: fixed;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .water-wave {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 140px;
+      height: 140px;
+      margin-left: -70px;
+      margin-top: -70px;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: scale(0.08);
+      opacity: 0;
+    }
+
+    .water-wave--main {
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0) 42%,
+        rgba(255, 255, 255, 0.08) 58%,
+        rgba(255, 255, 255, 0.34) 68%,
+        rgba(255, 255, 255, 0.1) 76%,
+        rgba(255, 255, 255, 0) 86%
+      );
+      box-shadow:
+        0 0 28px rgba(255, 255, 255, 0.18),
+        inset 0 0 18px rgba(255, 255, 255, 0.22);
+      animation: liquidWaveMain 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .water-wave--echo {
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0) 50%,
+        rgba(255, 255, 255, 0.22) 66%,
+        rgba(255, 255, 255, 0) 78%
+      );
+      animation: liquidWaveEcho 0.6s cubic-bezier(0.18, 0.95, 0.32, 1) 0.09s forwards;
+    }
+
+    .water-wave--core {
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(255, 255, 255, 0) 65%
+      );
+      animation: liquidDropletCore 0.44s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+    }
+
+    :host-context([data-theme='light']) .water-wave--main {
+      background: radial-gradient(
+        circle,
+        rgba(0, 0, 0, 0) 42%,
+        rgba(0, 0, 0, 0.05) 58%,
+        rgba(0, 0, 0, 0.22) 68%,
+        rgba(0, 0, 0, 0.07) 76%,
+        rgba(0, 0, 0, 0) 86%
+      );
+      box-shadow:
+        0 0 24px rgba(0, 0, 0, 0.1),
+        inset 0 0 16px rgba(0, 0, 0, 0.12);
+    }
+
+    :host-context([data-theme='light']) .water-wave--echo {
+      background: radial-gradient(
+        circle,
+        rgba(0, 0, 0, 0) 50%,
+        rgba(0, 0, 0, 0.15) 66%,
+        rgba(0, 0, 0, 0) 78%
+      );
+    }
+
+    :host-context([data-theme='light']) .water-wave--core {
+      border: 1.5px solid rgba(0, 0, 0, 0.42);
+      background: radial-gradient(
+        circle,
+        rgba(0, 0, 0, 0.09) 0%,
+        rgba(0, 0, 0, 0) 65%
+      );
+    }
+
+    @keyframes liquidWaveMain {
+      0% {
+        transform: scale(0.08);
+        opacity: 0.95;
+      }
+      45% {
+        opacity: 0.78;
+      }
+      100% {
+        transform: scale(13);
+        opacity: 0;
+      }
+    }
+
+    @keyframes liquidWaveEcho {
+      0% {
+        transform: scale(0.06);
+        opacity: 0.85;
+      }
+      50% {
+        opacity: 0.55;
+      }
+      100% {
+        transform: scale(9.5);
+        opacity: 0;
+      }
+    }
+
+    @keyframes liquidDropletCore {
+      0% {
+        transform: scale(0.15);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(4.2);
+        opacity: 0;
+      }
+    }
+
     .intro-box {
+      position: relative;
+      z-index: 5;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -254,11 +404,45 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       display: inline-block;
       transition: transform 0.18s ease, opacity 0.16s ease;
       padding: 1.25rem;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .intro-logo-trigger:hover {
       transform: scale(1.03);
       opacity: 0.92;
+    }
+
+    .intro-logo-trigger.is-rippling .intro-logo-img {
+      animation: logoWaterSurface 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes logoWaterSurface {
+      0% {
+        transform: scale(1, 1);
+        opacity: 1;
+      }
+      18% {
+        transform: scale(0.92, 0.94);
+        opacity: 0.96;
+      }
+      42% {
+        transform: scale(1.06, 0.95);
+        opacity: 0.92;
+      }
+      68% {
+        transform: scale(0.98, 1.03);
+        opacity: 0.85;
+      }
+      100% {
+        transform: scale(1.04, 1.04);
+        opacity: 0.7;
+      }
+    }
+
+    .yeezy-intro.is-rippling .intro-tagline,
+    .yeezy-intro.is-rippling .intro-hint {
+      opacity: 0;
+      transition: opacity 0.22s ease;
     }
 
     .intro-logo-img {
@@ -574,6 +758,9 @@ export class HomePageComponent {
   private readonly whatsapp = inject(WhatsAppService);
 
   readonly introLeaving = signal(false);
+  readonly rippleActive = signal(false);
+  readonly rippleX = signal(0);
+  readonly rippleY = signal(0);
   readonly modalOpen = signal<'care' | 'terms' | 'privacy' | null>(null);
 
   readonly allSummaries = computed(() =>
@@ -623,14 +810,31 @@ export class HomePageComponent {
     return list;
   });
 
-  enterArchive(): void {
-    if (this.introLeaving()) return;
+  enterArchive(event?: Event): void {
+    if (this.rippleActive() || this.introLeaving()) return;
+
+    // Anchor water droplet origin to exact touch/click coordinates (or screen center on keyboard)
+    const mouseEvt = event as MouseEvent | undefined;
+    if (mouseEvt && typeof mouseEvt.clientX === 'number' && (mouseEvt.clientX > 0 || mouseEvt.clientY > 0)) {
+      this.rippleX.set(mouseEvt.clientX);
+      this.rippleY.set(mouseEvt.clientY);
+    } else if (typeof window !== 'undefined') {
+      this.rippleX.set(window.innerWidth / 2);
+      this.rippleY.set(window.innerHeight / 2);
+    }
+
     this.soundFx.playVault();
-    this.introLeaving.set(true);
+    this.rippleActive.set(true);
+
+    setTimeout(() => {
+      this.introLeaving.set(true);
+    }, 300);
+
     setTimeout(() => {
       this.archiveView.closeIntro();
       this.introLeaving.set(false);
-    }, 280);
+      this.rippleActive.set(false);
+    }, 580);
   }
 
   resetFilters(): void {
