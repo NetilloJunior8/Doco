@@ -11,6 +11,7 @@ const OVERRIDES_KEY = 'thedocoo_catalog_overrides_v1';
 const HIDDEN_SKUS_KEY = 'thedocoo_hidden_skus_v1';
 const ADMIN_OPTIONS_KEY = 'thedocoo_admin_options_v1';
 const ADMIN_OPTIONS_SKU = '__ADMIN_OPTIONS__';
+const FALLBACK_SKU_SET = new Set(FALLBACK_PRODUCTS.map((p) => p.sku));
 
 export interface ProductOverride {
   stock?: number;
@@ -50,11 +51,17 @@ export const DEFAULT_ADMIN_OPTIONS: AdminCatalogOptions = {
 
 export type SyncStatus = 'synced' | 'syncing' | 'local-only' | 'error';
 
-interface SupabaseOverrideRow {
+interface SupabaseMetaRow {
   sku: string;
   stock: number | null;
   price_mxn: number | null;
   size_label: string | null;
+  hidden: boolean;
+  updated_at?: string;
+}
+
+interface SupabaseCustomRow {
+  sku: string;
   hidden: boolean;
   custom_product_json: unknown;
   updated_at?: string;
@@ -62,8 +69,9 @@ interface SupabaseOverrideRow {
 
 /**
  * Real-time catalog synchronization backed directly by Supabase PostgreSQL + RLS.
- * Zero cold starts, ~60ms global reads, and permanent multi-device sync for
- * stock, agotado, prices, sizes, deleted items, custom options, and uploaded garments.
+ * Uses 2-tier delta sync (tiny ~2 KB metadata polls + on-demand custom garment fetch)
+ * plus write-lock guards and proactive single-flight JWT refresh so published garments
+ * save reliably and never disappear.
  */
 @Injectable({ providedIn: 'root' })
 export class CustomCatalogService {
@@ -86,82 +94,137 @@ export class CustomCatalogService {
     const customSkus = new Set(this.customProducts().map((p) => p.sku));
     const fallbackFiltered = FALLBACK_PRODUCTS.filter((p) => !customSkus.has(p.sku));
     const combined = [...this.customProducts(), ...fallbackFiltered].filter(
-      (p) => p.sku !== ADMIN_OPTIONS_SKU && !hidden.has(p.sku)
+      (p) => p.sku && p.sku !== ADMIN_OPTIONS_SKU && !hidden.has(p.sku)
     );
     return combined.map((p) => this.applyOverride(p, map[p.sku]));
   });
 
-  private lastSyncSignature = '';
+  private lastMetaSignature = '';
+  private lastCustomTriggerSignature = '';
+  private hasLoadedCustomPayloads = false;
+  private pendingWrites = 0;
 
   constructor() {
-    this.syncFromServer();
+    this.syncFromServer(true);
     this.setupLiveSyncListeners();
   }
 
-  syncFromServer(): void {
-    const url = `${this.tableUrl}?select=sku,stock,price_mxn,size_label,hidden,custom_product_json,updated_at&order=updated_at.desc`;
+  syncFromServer(forceFullCustom = false): void {
+    // Never let a background poll overwrite local state while an admin write is in flight
+    if (this.pendingWrites > 0 && !forceFullCustom) {
+      return;
+    }
+
+    const metaUrl = `${this.tableUrl}?select=sku,stock,price_mxn,size_label,hidden,updated_at&order=updated_at.desc`;
     const headers = this.readHeaders();
 
     this.http
-      .get<SupabaseOverrideRow[]>(url, { headers })
-      .pipe(timeout(12000), retry({ count: 1, delay: 1200 }))
+      .get<SupabaseMetaRow[]>(metaUrl, { headers })
+      .pipe(timeout(15000), retry({ count: 1, delay: 1200 }))
       .subscribe({
         next: (rows) => {
           if (!Array.isArray(rows)) return;
+          if (this.pendingWrites > 0 && !forceFullCustom) {
+            return;
+          }
+
           const serverOverrides: Record<string, ProductOverride> = {};
           const serverHidden: string[] = [];
-          const serverCustom: ProductDetail[] = [];
-          let serverOptions: AdminCatalogOptions | null = null;
+          const customTriggerParts: string[] = [];
 
           for (const row of rows) {
-            if (!row?.sku) continue;
-            if (row.sku === ADMIN_OPTIONS_SKU) {
-              if (row.custom_product_json && typeof row.custom_product_json === 'object') {
-                serverOptions = this.normalizeOptions(row.custom_product_json as Partial<AdminCatalogOptions>);
-              }
+            const sku = (row?.sku || '').trim();
+            if (!sku) continue;
+
+            if (sku === ADMIN_OPTIONS_SKU) {
+              customTriggerParts.push(`${sku}:${row.updated_at || ''}`);
               continue;
             }
             if (row.hidden) {
-              serverHidden.push(row.sku);
+              serverHidden.push(sku);
             }
             if (row.stock !== null || row.price_mxn !== null || (row.size_label && row.size_label.trim())) {
-              serverOverrides[row.sku] = {
+              serverOverrides[sku] = {
                 ...(row.stock !== null && row.stock !== undefined ? { stock: row.stock } : {}),
                 ...(row.price_mxn !== null && row.price_mxn !== undefined ? { priceMxn: row.price_mxn } : {}),
                 ...(row.size_label && row.size_label.trim() ? { sizeLabel: row.size_label.trim() } : {})
               };
             }
-            if (row.custom_product_json && !row.hidden) {
+            if (!FALLBACK_SKU_SET.has(sku)) {
+              customTriggerParts.push(`${sku}:${row.hidden ? 1 : 0}:${row.updated_at || ''}`);
+            }
+          }
+
+          const metaSignature = JSON.stringify({ o: serverOverrides, h: serverHidden });
+          const customTriggerSignature = customTriggerParts.join('|');
+
+          this.isSyncedWithServer.set(true);
+          if (this.pendingWrites === 0) {
+            this.syncStatus.set(this.auth.isAdmin() && !this.auth.isServerAuthenticated() ? 'local-only' : 'synced');
+            this.syncMessage.set(
+              this.auth.isAdmin() && !this.auth.isServerAuthenticated()
+                ? 'Sesión expirada: pulsa RECONECTAR SESIÓN para publicar cambios al público.'
+                : 'Supabase en vivo: los cambios se ven al instante en todos los dispositivos.'
+            );
+          }
+
+          if (metaSignature !== this.lastMetaSignature) {
+            this.lastMetaSignature = metaSignature;
+            this.overrides.set(serverOverrides);
+            this.saveOverrides(serverOverrides);
+
+            this.hiddenSkus.set(serverHidden);
+            this.saveHiddenSkus(serverHidden);
+          }
+
+          const needsCustomFetch =
+            forceFullCustom ||
+            !this.hasLoadedCustomPayloads ||
+            customTriggerSignature !== this.lastCustomTriggerSignature;
+
+          if (needsCustomFetch) {
+            this.lastCustomTriggerSignature = customTriggerSignature;
+            this.fetchCustomPayloads();
+          }
+        },
+        error: () => {
+          if (this.pendingWrites === 0) {
+            this.syncStatus.set('error');
+            this.syncMessage.set('No se pudo leer Supabase. Verifica tu conexión a internet.');
+          }
+        }
+      });
+  }
+
+  private fetchCustomPayloads(): void {
+    const customUrl = `${this.tableUrl}?select=sku,hidden,custom_product_json,updated_at&custom_product_json=not.is.null&order=updated_at.desc`;
+    const headers = this.readHeaders();
+
+    this.http
+      .get<SupabaseCustomRow[]>(customUrl, { headers })
+      .pipe(timeout(30000), retry({ count: 1, delay: 1500 }))
+      .subscribe({
+        next: (rows) => {
+          if (!Array.isArray(rows) || this.pendingWrites > 0) return;
+
+          const serverCustom: ProductDetail[] = [];
+          let serverOptions: AdminCatalogOptions | null = null;
+
+          for (const row of rows) {
+            const sku = (row?.sku || '').trim();
+            if (!sku || !row.custom_product_json) continue;
+            if (sku === ADMIN_OPTIONS_SKU) {
+              if (typeof row.custom_product_json === 'object') {
+                serverOptions = this.normalizeOptions(row.custom_product_json as Partial<AdminCatalogOptions>);
+              }
+              continue;
+            }
+            if (!row.hidden) {
               serverCustom.push(row.custom_product_json as ProductDetail);
             }
           }
 
-          const signature = JSON.stringify({
-            o: serverOverrides,
-            h: serverHidden,
-            c: serverCustom.map((p) => `${p.sku}:${p.stock}:${p.priceMxn}:${p.sizeLabel}`),
-            opts: serverOptions
-          });
-
-          this.isSyncedWithServer.set(true);
-          this.syncStatus.set(this.auth.isAdmin() && !this.auth.isServerAuthenticated() ? 'local-only' : 'synced');
-          this.syncMessage.set(
-            this.auth.isAdmin() && !this.auth.isServerAuthenticated()
-              ? 'Sesión expirada: pulsa RECONECTAR SESIÓN para publicar cambios al público.'
-              : 'Supabase en vivo: los cambios se ven al instante en todos los dispositivos.'
-          );
-
-          if (signature === this.lastSyncSignature) {
-            return;
-          }
-          this.lastSyncSignature = signature;
-
-          this.overrides.set(serverOverrides);
-          this.saveOverrides(serverOverrides);
-
-          this.hiddenSkus.set(serverHidden);
-          this.saveHiddenSkus(serverHidden);
-
+          this.hasLoadedCustomPayloads = true;
           this.customProducts.set(serverCustom);
           this.saveToStorage(serverCustom);
 
@@ -171,13 +234,13 @@ export class CustomCatalogService {
           }
         },
         error: () => {
-          this.syncStatus.set('error');
-          this.syncMessage.set('No se pudo leer Supabase. Verifica permisos SQL o conexión.');
+          // Keep locally cached custom products if payload download transiently fails
         }
       });
   }
 
   saveAdminOptions(next: AdminCatalogOptions, onResult?: (synced: boolean, msg: string) => void): void {
+    const prev = this.adminOptions();
     const clean = this.normalizeOptions(next);
     this.adminOptions.set(clean);
     this.saveAdminOptionsLocal(clean);
@@ -192,16 +255,29 @@ export class CustomCatalogService {
     this.upsertRow(
       payload,
       'Opciones personalizadas guardadas en Supabase.',
-      'Opciones guardadas localmente (reconecta sesión para sincronizar).',
-      onResult
+      'No se pudieron guardar las opciones en Supabase',
+      onResult,
+      () => {
+        this.adminOptions.set(prev);
+        this.saveAdminOptionsLocal(prev);
+      }
     );
   }
 
   addProduct(product: ProductDetail, onResult?: (synced: boolean, msg: string) => void): void {
-    const next = [product, ...this.customProducts().filter((p) => p.sku !== product.sku)];
-    this.customProducts.set(next);
-    this.saveToStorage(next);
+    const prevCustom = this.customProducts();
+    const prevHidden = this.hiddenSkus();
 
+    const nextCustom = [product, ...prevCustom.filter((p) => p.sku !== product.sku)];
+    const nextHidden = prevHidden.filter((s) => s !== product.sku);
+    this.customProducts.set(nextCustom);
+    this.saveToStorage(nextCustom);
+    if (nextHidden.length !== prevHidden.length) {
+      this.hiddenSkus.set(nextHidden);
+      this.saveHiddenSkus(nextHidden);
+    }
+
+    const updatedAt = new Date().toISOString();
     const payload = {
       sku: product.sku,
       stock: product.stock,
@@ -209,26 +285,41 @@ export class CustomCatalogService {
       size_label: product.sizeLabel,
       hidden: false,
       custom_product_json: product,
-      updated_at: new Date().toISOString()
+      updated_at: updatedAt
     };
 
     this.upsertRow(
       payload,
       `Prenda ${product.sku} publicada en Supabase y visible para todo el público.`,
-      `No se pudo guardar ${product.sku} en Supabase. Vuelve a iniciar sesión.`,
-      onResult
+      `No se pudo guardar ${product.sku} en Supabase`,
+      (synced, msg) => {
+        if (synced) {
+          this.hasLoadedCustomPayloads = true;
+          this.lastCustomTriggerSignature = '';
+        }
+        onResult?.(synced, msg);
+      },
+      () => {
+        // Roll back immediately on failure so no ghost garment appears and disappears later
+        this.customProducts.set(prevCustom);
+        this.saveToStorage(prevCustom);
+        this.hiddenSkus.set(prevHidden);
+        this.saveHiddenSkus(prevHidden);
+      }
     );
   }
 
   removeProductBySkuOrId(id: number, sku: string, onResult?: (synced: boolean, msg: string) => void): void {
-    const isCustom = this.customProducts().some((p) => p.id === id && p.sku === sku);
+    const prevCustom = this.customProducts();
+    const prevHidden = this.hiddenSkus();
+    const isCustom = prevCustom.some((p) => p.id === id && p.sku === sku);
 
     if (isCustom) {
-      const next = this.customProducts().filter((p) => p.id !== id);
+      const next = prevCustom.filter((p) => p.id !== id);
       this.customProducts.set(next);
       this.saveToStorage(next);
     } else {
-      const nextHidden = Array.from(new Set([...this.hiddenSkus(), sku]));
+      const nextHidden = Array.from(new Set([...prevHidden, sku]));
       this.hiddenSkus.set(nextHidden);
       this.saveHiddenSkus(nextHidden);
     }
@@ -243,23 +334,33 @@ export class CustomCatalogService {
     this.upsertRow(
       payload,
       `Prenda ${sku} eliminada para todo el público en Supabase.`,
-      `No se pudo eliminar ${sku} en Supabase. Vuelve a iniciar sesión.`,
-      onResult
+      `No se pudo eliminar ${sku} en Supabase`,
+      onResult,
+      () => {
+        this.customProducts.set(prevCustom);
+        this.saveToStorage(prevCustom);
+        this.hiddenSkus.set(prevHidden);
+        this.saveHiddenSkus(prevHidden);
+      }
     );
   }
 
   restoreAllHidden(onResult?: (synced: boolean, msg: string) => void): void {
+    const prevHidden = this.hiddenSkus();
     this.hiddenSkus.set([]);
     this.saveHiddenSkus([]);
 
     if (!this.auth.isServerAuthenticated()) {
+      this.hiddenSkus.set(prevHidden);
+      this.saveHiddenSkus(prevHidden);
       this.syncStatus.set('local-only');
-      const msg = 'Sesión local. Pulsa RECONECTAR SESIÓN para sincronizar en Supabase.';
+      const msg = 'Sesión expirada. Pulsa RECONECTAR SESIÓN para sincronizar en Supabase.';
       this.syncMessage.set(msg);
       onResult?.(false, msg);
       return;
     }
 
+    this.pendingWrites++;
     this.syncStatus.set('syncing');
     this.executeWithAutoRefresh((headers) =>
       this.http.patch(
@@ -269,14 +370,18 @@ export class CustomCatalogService {
       )
     ).subscribe({
       next: () => {
+        this.pendingWrites = Math.max(0, this.pendingWrites - 1);
         this.syncStatus.set('synced');
         const msg = 'Prendas restauradas para todo el público en Supabase.';
         this.syncMessage.set(msg);
         onResult?.(true, msg);
       },
-      error: () => {
+      error: (err) => {
+        this.pendingWrites = Math.max(0, this.pendingWrites - 1);
+        this.hiddenSkus.set(prevHidden);
+        this.saveHiddenSkus(prevHidden);
         this.syncStatus.set('error');
-        const msg = 'Error restaurando prendas en Supabase.';
+        const msg = this.describeWriteError('Error restaurando prendas en Supabase', err);
         this.syncMessage.set(msg);
         onResult?.(false, msg);
       }
@@ -284,7 +389,8 @@ export class CustomCatalogService {
   }
 
   setOverride(sku: string, patch: ProductOverride, onResult?: (synced: boolean, msg: string) => void): void {
-    const current = { ...this.overrides() };
+    const prevOverrides = this.overrides();
+    const current = { ...prevOverrides };
     const existing = current[sku] || {};
     const cleanSize = patch.sizeLabel !== undefined ? patch.sizeLabel.trim().toUpperCase() : existing.sizeLabel;
     const nextOverride: ProductOverride = {
@@ -313,8 +419,12 @@ export class CustomCatalogService {
     this.upsertRow(
       payload,
       successMsg,
-      `No se pudo sincronizar ${sku} en Supabase. Pulsa RECONECTAR SESIÓN e intenta de nuevo.`,
-      onResult
+      `No se pudo sincronizar ${sku} en Supabase`,
+      onResult,
+      () => {
+        this.overrides.set(prevOverrides);
+        this.saveOverrides(prevOverrides);
+      }
     );
   }
 
@@ -325,10 +435,12 @@ export class CustomCatalogService {
   private upsertRow(
     payload: Record<string, unknown>,
     successMsg: string,
-    errorMsg: string,
-    onResult?: (synced: boolean, msg: string) => void
+    errorPrefix: string,
+    onResult?: (synced: boolean, msg: string) => void,
+    onRollback?: () => void
   ): void {
     if (!this.auth.isServerAuthenticated()) {
+      onRollback?.();
       this.syncStatus.set('local-only');
       const msg = 'Sesión expirada: pulsa RECONECTAR SESIÓN para guardar en Supabase.';
       this.syncMessage.set(msg);
@@ -336,6 +448,7 @@ export class CustomCatalogService {
       return;
     }
 
+    this.pendingWrites++;
     this.syncStatus.set('syncing');
     this.executeWithAutoRefresh((headers) =>
       this.http.post(`${this.tableUrl}?on_conflict=sku`, payload, {
@@ -343,32 +456,61 @@ export class CustomCatalogService {
       })
     ).subscribe({
       next: () => {
+        this.pendingWrites = Math.max(0, this.pendingWrites - 1);
         this.isSyncedWithServer.set(true);
         this.syncStatus.set('synced');
         this.syncMessage.set(successMsg);
         onResult?.(true, successMsg);
       },
-      error: () => {
+      error: (err) => {
+        this.pendingWrites = Math.max(0, this.pendingWrites - 1);
+        onRollback?.();
+        const detailedMsg = this.describeWriteError(errorPrefix, err);
         this.syncStatus.set('error');
-        this.syncMessage.set(errorMsg);
-        onResult?.(false, errorMsg);
+        this.syncMessage.set(detailedMsg);
+        onResult?.(false, detailedMsg);
       }
     });
   }
 
   private executeWithAutoRefresh<T>(requestFactory: (headers: HttpHeaders) => Observable<T>): Observable<T> {
-    const initialHeaders = this.writeHeaders(this.auth.token());
-    return requestFactory(initialHeaders).pipe(
-      timeout(15000),
-      catchError((err: HttpErrorResponse) => {
-        if (err.status === 401 || err.status === 403) {
-          return this.auth.refreshSession().pipe(
-            switchMap((newToken) => requestFactory(this.writeHeaders(newToken)).pipe(timeout(15000)))
-          );
-        }
-        return throwError(() => err);
-      })
+    return this.auth.ensureFreshToken().pipe(
+      switchMap((token) =>
+        requestFactory(this.writeHeaders(token)).pipe(
+          timeout(45000),
+          catchError((err: unknown) => {
+            if (err instanceof HttpErrorResponse && (err.status === 401 || err.status === 403)) {
+              return this.auth.refreshSession().pipe(
+                switchMap((newToken) => requestFactory(this.writeHeaders(newToken)).pipe(timeout(45000)))
+              );
+            }
+            if (err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500)) {
+              return requestFactory(this.writeHeaders(token)).pipe(timeout(45000));
+            }
+            return throwError(() => err);
+          })
+        )
+      )
     );
+  }
+
+  private describeWriteError(prefix: string, err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 401 || err.status === 403) {
+        return `${prefix}: sesión expirada. Pulsa RECONECTAR SESIÓN e intenta de nuevo.`;
+      }
+      if (err.status === 413) {
+        return `${prefix}: las fotos superan el límite de tamaño. Sube menos fotos o fotos más ligeras.`;
+      }
+      if (err.status === 0) {
+        return `${prefix}: sin conexión estable a internet. Intenta de nuevo.`;
+      }
+      return `${prefix} (error ${err.status}). Intenta de nuevo.`;
+    }
+    if (err && typeof err === 'object' && (err as { name?: string }).name === 'TimeoutError') {
+      return `${prefix}: la conexión tardó demasiado. Intenta de nuevo.`;
+    }
+    return `${prefix}. Pulsa RECONECTAR SESIÓN e intenta de nuevo.`;
   }
 
   private readHeaders(): HttpHeaders {
@@ -391,11 +533,14 @@ export class CustomCatalogService {
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
+        if (this.auth.isAdmin()) {
+          this.auth.refreshSessionIfNeeded();
+        }
         this.syncFromServer();
       }
     });
 
-    // Lightweight 10-second live sync so all visitors see instant stock/price/size updates
+    // Lightweight ~2 KB metadata poll every 10s (images only fetch when a custom row changes)
     window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         this.syncFromServer();

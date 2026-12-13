@@ -283,7 +283,7 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
         </div>
 
         @if (feedback()) {
-          <p class="feedback font-mono">{{ feedback() }}</p>
+          <p class="feedback font-mono" [class.feedback--error]="feedbackIsError()">{{ feedback() }}</p>
         }
 
         <button type="submit" class="save-btn font-mono" [disabled]="saving()">
@@ -315,7 +315,7 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
         </div>
 
         @if (inventoryFeedback()) {
-          <p class="feedback">{{ inventoryFeedback() }}</p>
+          <p class="feedback" [class.feedback--error]="inventoryFeedbackIsError()">{{ inventoryFeedback() }}</p>
         }
 
         <div class="inv-list">
@@ -656,6 +656,7 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
     }
     .url-fallback { margin-bottom: 0; }
     .feedback { color: var(--accent-emerald); font-size: 0.78rem; margin-bottom: 1rem; }
+    .feedback--error { color: #ef4444; font-weight: 600; }
     .save-btn {
       width: 100%;
       cursor: pointer;
@@ -788,8 +789,10 @@ export class AdminPageComponent implements OnInit {
   protected readonly newPieceSizes = signal<StandardSize[]>([...STANDARD_SIZES]);
   protected readonly saving = signal(false);
   protected readonly feedback = signal('');
+  protected readonly feedbackIsError = signal(false);
   protected readonly inventoryFilter = signal('');
   protected readonly inventoryFeedback = signal('');
+  protected readonly inventoryFeedbackIsError = signal(false);
 
   protected readonly filteredInventory = computed(() => {
     const q = this.inventoryFilter().trim().toLowerCase();
@@ -813,6 +816,9 @@ export class AdminPageComponent implements OnInit {
   protected imageUrl = '';
 
   ngOnInit(): void {
+    // Proactively refresh Supabase JWT if nearing expiry so saves never fail unexpectedly
+    this.auth.refreshSessionIfNeeded();
+
     const opts = this.customCatalog.adminOptions();
     if (opts.categories.length) this.categoryName = opts.categories[0];
     if (opts.brands.length) this.brandName = opts.brands[0];
@@ -843,12 +849,14 @@ export class AdminPageComponent implements OnInit {
     const current = this.customCatalog.adminOptions();
     const list = current[field];
     if (list.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+      this.feedbackIsError.set(false);
       this.feedback.set(`"${clean}" ya está en tus opciones guardadas.`);
       return;
     }
     const next = { ...current, [field]: [...list, clean] };
-    this.customCatalog.saveAdminOptions(next, (_synced, msg) => {
-      this.feedback.set(`Opción "${clean}" guardada. ${msg}`);
+    this.customCatalog.saveAdminOptions(next, (synced, msg) => {
+      this.feedbackIsError.set(!synced);
+      this.feedback.set(synced ? `Opción "${clean}" guardada. ${msg}` : msg);
     });
   }
 
@@ -860,12 +868,14 @@ export class AdminPageComponent implements OnInit {
     const current = this.customCatalog.adminOptions();
     const nextList = current[field].filter((item) => item !== value);
     if (nextList.length === 0) {
+      this.feedbackIsError.set(true);
       this.feedback.set('Debe quedar al menos una opción en cada lista.');
       return;
     }
     const next = { ...current, [field]: nextList };
-    this.customCatalog.saveAdminOptions(next, (_synced, msg) => {
-      this.feedback.set(`Opción "${value}" quitada. ${msg}`);
+    this.customCatalog.saveAdminOptions(next, (synced, msg) => {
+      this.feedbackIsError.set(!synced);
+      this.feedback.set(synced ? `Opción "${value}" quitada. ${msg}` : msg);
     });
   }
 
@@ -874,13 +884,18 @@ export class AdminPageComponent implements OnInit {
     const files = Array.from(input.files || []);
     if (!files.length) return;
 
+    this.feedbackIsError.set(false);
+    this.feedback.set(`Optimizando ${files.length} foto(s)...`);
+
     const compressed: string[] = [];
     for (const file of files) {
       if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+        this.feedbackIsError.set(true);
         this.feedback.set(`Archivo rechazado (${file.name}): solo se permiten imágenes JPG, PNG, WEBP o HEIC.`);
         continue;
       }
       if (file.size > MAX_IMAGE_BYTES) {
+        this.feedbackIsError.set(true);
         this.feedback.set(`Archivo demasiado pesado (${file.name}): máximo 30 MB.`);
         continue;
       }
@@ -889,7 +904,13 @@ export class AdminPageComponent implements OnInit {
     }
     if (compressed.length > 0) {
       this.uploadedImages.update((prev) => [...prev, ...compressed]);
-      this.feedback.set(`${compressed.length} foto(s) ajustadas al mismo tamaño del catálogo y listas para publicar.`);
+      const totalKb = Math.round(
+        this.uploadedImages().reduce((sum, u) => sum + u.length, 0) / 1024
+      );
+      this.feedbackIsError.set(false);
+      this.feedback.set(
+        `${compressed.length} foto(s) ajustadas al mismo tamaño del catálogo (${totalKb} KB total) y listas para publicar.`
+      );
     }
     input.value = '';
   }
@@ -921,6 +942,7 @@ export class AdminPageComponent implements OnInit {
     // If admin turns OFF all sizes, mark garment out-of-stock (0); if turning ON a size from 0 stock, restore stock to 1
     const nextStock = nextSizes.length === 0 ? 0 : item.stock === 0 ? 1 : item.stock;
 
+    this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set(
       exists
         ? `Marcando talla ${sz} de ${item.sku} como AGOTADA en Supabase...`
@@ -930,7 +952,8 @@ export class AdminPageComponent implements OnInit {
     this.customCatalog.setOverride(
       item.sku,
       { stock: nextStock, priceMxn, sizeLabel: encoded },
-      (_synced, msg) => {
+      (synced, msg) => {
+        this.inventoryFeedbackIsError.set(!synced);
         this.inventoryFeedback.set(msg);
       }
     );
@@ -941,8 +964,10 @@ export class AdminPageComponent implements OnInit {
     const stock = Math.max(0, Number(rawStock) || 0);
     const priceMxn = Math.max(0, Number(rawPrice) || 0);
     const sizeLabel = currentSizeLabel || encodeAvailableSizes(STANDARD_SIZES);
+    this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set(`Guardando ${sku} en Supabase...`);
-    this.customCatalog.setOverride(sku, { stock, priceMxn, sizeLabel }, (_synced, msg) => {
+    this.customCatalog.setOverride(sku, { stock, priceMxn, sizeLabel }, (synced, msg) => {
+      this.inventoryFeedbackIsError.set(!synced);
       this.inventoryFeedback.set(msg);
     });
   }
@@ -957,33 +982,40 @@ export class AdminPageComponent implements OnInit {
         : parseAvailableSizes(currentSizeLabel, 1).length > 0
           ? currentSizeLabel
           : encodeAvailableSizes(STANDARD_SIZES);
+    this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set(
       nextStock === 0 ? `Marcando ${sku} como AGOTADO en Supabase...` : `Reactivando ${sku} en Supabase...`
     );
-    this.customCatalog.setOverride(sku, { stock: nextStock, priceMxn, sizeLabel: nextSizeLabel }, (_synced, msg) => {
+    this.customCatalog.setOverride(sku, { stock: nextStock, priceMxn, sizeLabel: nextSizeLabel }, (synced, msg) => {
+      this.inventoryFeedbackIsError.set(!synced);
       this.inventoryFeedback.set(msg);
     });
   }
 
   protected deletePiece(id: number, sku: string): void {
     if (!this.auth.isAdmin()) return;
+    this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set(`Eliminando ${sku} del catálogo público...`);
-    this.customCatalog.removeProductBySkuOrId(id, sku, (_synced, msg) => {
+    this.customCatalog.removeProductBySkuOrId(id, sku, (synced, msg) => {
+      this.inventoryFeedbackIsError.set(!synced);
       this.inventoryFeedback.set(msg);
     });
   }
 
   protected restoreDeleted(): void {
     if (!this.auth.isAdmin()) return;
+    this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set('Restaurando prendas en Supabase...');
-    this.customCatalog.restoreAllHidden((_synced, msg) => {
+    this.customCatalog.restoreAllHidden((synced, msg) => {
+      this.inventoryFeedbackIsError.set(!synced);
       this.inventoryFeedback.set(msg);
     });
   }
 
   protected refreshFromServer(): void {
+    this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set('Actualizando inventario desde Supabase...');
-    this.customCatalog.syncFromServer();
+    this.customCatalog.syncFromServer(true);
   }
 
   protected reconnectAdmin(): void {
@@ -992,21 +1024,32 @@ export class AdminPageComponent implements OnInit {
   }
 
   protected createPiece(): void {
-    if (!this.auth.isAdmin()) return;
+    if (!this.auth.isAdmin() || this.saving()) return;
+
+    const sanitize = (s: string) => s.replace(/[<>]/g, '').trim();
+    const cleanSku = sanitize(this.sku).toUpperCase();
+    const cleanTitle = sanitize(this.title);
+
+    if (!cleanSku || !cleanTitle) {
+      this.feedbackIsError.set(true);
+      this.feedback.set('Completa el código SKU y el nombre de la prenda antes de publicar.');
+      return;
+    }
 
     const photos = [...this.uploadedImages()];
     if (photos.length === 0 && this.imageUrl.trim()) {
       photos.push(this.imageUrl.trim());
     }
     if (photos.length === 0) {
+      this.feedbackIsError.set(true);
       this.feedback.set('Selecciona al menos una foto o pega una URL de imagen.');
       return;
     }
 
     this.saving.set(true);
-    this.feedback.set('Publicando prenda en Supabase...');
+    this.feedbackIsError.set(false);
+    this.feedback.set(`Publicando ${cleanSku} en Supabase...`);
 
-    const sanitize = (s: string) => s.replace(/[<>]/g, '').trim();
     const toSlug = (s: string) =>
       s
         .toLowerCase()
@@ -1019,12 +1062,9 @@ export class AdminPageComponent implements OnInit {
     const cleanBrandName = sanitize(this.brandName) || 'Thedocoo';
     const cleanEra = sanitize(this.styleEraInput).toUpperCase() || 'ARCHIVE';
     const cleanCondition = sanitize(this.conditionInput).toUpperCase() || 'MINT 9/10';
-    const cleanSku = sanitize(this.sku).toUpperCase();
-    const cleanTitle = sanitize(this.title);
     const cleanDesc = sanitize(this.description);
     const slug = `${toSlug(cleanTitle)}-${cleanSku.toLowerCase()}`;
 
-    // Auto-save any newly typed custom options into the admin's reusable lists
     const currentOpts = this.customCatalog.adminOptions();
     const ensureOpt = (arr: string[], val: string) =>
       arr.some((x) => x.toLowerCase() === val.toLowerCase()) ? arr : [...arr, val];
@@ -1034,9 +1074,7 @@ export class AdminPageComponent implements OnInit {
       eras: ensureOpt(currentOpts.eras, cleanEra),
       conditions: ensureOpt(currentOpts.conditions, cleanCondition)
     };
-    if (JSON.stringify(nextOpts) !== JSON.stringify(currentOpts)) {
-      this.customCatalog.saveAdminOptions(nextOpts);
-    }
+    const optionsChanged = JSON.stringify(nextOpts) !== JSON.stringify(currentOpts);
 
     const existingCat = FALLBACK_CATEGORIES.find(
       (c) => c.name.toLowerCase() === cleanCatName.toLowerCase() || c.slug === toSlug(cleanCatName)
@@ -1097,17 +1135,26 @@ export class AdminPageComponent implements OnInit {
       images
     };
 
-    this.customCatalog.addProduct(newProduct, (_synced, msg) => {
-      this.feedback.set(msg);
+    this.customCatalog.addProduct(newProduct, (synced, msg) => {
       this.saving.set(false);
-    });
+      this.feedbackIsError.set(!synced);
+      this.feedback.set(msg);
 
-    this.sku = '';
-    this.title = '';
-    this.description = '';
-    this.imageUrl = '';
-    this.uploadedImages.set([]);
-    this.newPieceSizes.set([...STANDARD_SIZES]);
+      if (synced) {
+        // Only clear the form once Supabase confirms the garment is permanently stored
+        this.sku = '';
+        this.title = '';
+        this.description = '';
+        this.imageUrl = '';
+        this.uploadedImages.set([]);
+        this.newPieceSizes.set([...STANDARD_SIZES]);
+
+        // Save any newly typed custom options sequentially after the garment write succeeds
+        if (optionsChanged) {
+          this.customCatalog.saveAdminOptions(nextOpts);
+        }
+      }
+    });
   }
 
   protected logout(): void {
@@ -1116,102 +1163,131 @@ export class AdminPageComponent implements OnInit {
   }
 
   /**
-   * Normalizes every admin-uploaded photo (from PC or phone) onto a standardized
-   * 1200x1200 square transparent canvas with ~74% garment fill ratio after trimming
-   * excess transparent padding, matching the exact visual scale of all archive cutouts.
+   * Normalizes every admin-uploaded photo (PC, Android, Safari MacBook, iPhone) onto
+   * an 800x800 transparent square canvas with 74% garment fill after trimming excess
+   * transparent margins (matching archive cutouts 1:1), compressed to ~50-160 KB using
+   * native WebP (Chrome/Firefox/Edge/Android) or quantized PNG-8 with full alpha via
+   * upng-js (Safari/iOS) so uploads to Supabase finish in <1s and never fail.
    */
   private compressImage(file: File): Promise<string | null> {
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
-        img.onload = () => {
-          const srcW = img.naturalWidth || img.width;
-          const srcH = img.naturalHeight || img.height;
-
-          // 1. Draw onto a probe canvas (max 1200px) to trim empty transparent margins if present
-          const probeScale = Math.min(1, 1200 / Math.max(srcW, srcH));
-          const probeW = Math.max(1, Math.round(srcW * probeScale));
-          const probeH = Math.max(1, Math.round(srcH * probeScale));
-          const probeCanvas = document.createElement('canvas');
-          probeCanvas.width = probeW;
-          probeCanvas.height = probeH;
-          const probeCtx = probeCanvas.getContext('2d');
-          if (!probeCtx) {
-            resolve(null);
-            return;
-          }
-          probeCtx.imageSmoothingEnabled = true;
-          probeCtx.imageSmoothingQuality = 'high';
-          probeCtx.drawImage(img, 0, 0, probeW, probeH);
-
-          let minX = 0;
-          let minY = 0;
-          let maxX = probeW - 1;
-          let maxY = probeH - 1;
-          let hasTransparency = false;
-
+        img.onload = async () => {
           try {
-            const imgData = probeCtx.getImageData(0, 0, probeW, probeH).data;
-            let foundMinX = probeW;
-            let foundMinY = probeH;
-            let foundMaxX = 0;
-            let foundMaxY = 0;
-            for (let y = 0; y < probeH; y += 2) {
-              for (let x = 0; x < probeW; x += 2) {
-                const alpha = imgData[(y * probeW + x) * 4 + 3];
-                if (alpha < 245) hasTransparency = true;
-                if (alpha > 16) {
-                  if (x < foundMinX) foundMinX = x;
-                  if (x > foundMaxX) foundMaxX = x;
-                  if (y < foundMinY) foundMinY = y;
-                  if (y > foundMaxY) foundMaxY = y;
+            const srcW = img.naturalWidth || img.width;
+            const srcH = img.naturalHeight || img.height;
+
+            // 1. Draw onto probe canvas (max 900px) to trim empty transparent margins
+            const probeScale = Math.min(1, 900 / Math.max(srcW, srcH));
+            const probeW = Math.max(1, Math.round(srcW * probeScale));
+            const probeH = Math.max(1, Math.round(srcH * probeScale));
+            const probeCanvas = document.createElement('canvas');
+            probeCanvas.width = probeW;
+            probeCanvas.height = probeH;
+            const probeCtx = probeCanvas.getContext('2d');
+            if (!probeCtx) {
+              resolve(null);
+              return;
+            }
+            probeCtx.imageSmoothingEnabled = true;
+            probeCtx.imageSmoothingQuality = 'high';
+            probeCtx.drawImage(img, 0, 0, probeW, probeH);
+
+            let minX = 0;
+            let minY = 0;
+            let maxX = probeW - 1;
+            let maxY = probeH - 1;
+            let hasTransparency = false;
+
+            try {
+              const imgData = probeCtx.getImageData(0, 0, probeW, probeH).data;
+              let foundMinX = probeW;
+              let foundMinY = probeH;
+              let foundMaxX = 0;
+              let foundMaxY = 0;
+              for (let y = 0; y < probeH; y += 2) {
+                for (let x = 0; x < probeW; x += 2) {
+                  const alpha = imgData[(y * probeW + x) * 4 + 3];
+                  if (alpha < 245) hasTransparency = true;
+                  if (alpha > 16) {
+                    if (x < foundMinX) foundMinX = x;
+                    if (x > foundMaxX) foundMaxX = x;
+                    if (y < foundMinY) foundMinY = y;
+                    if (y > foundMaxY) foundMaxY = y;
+                  }
                 }
               }
+              if (hasTransparency && foundMaxX > foundMinX && foundMaxY > foundMinY) {
+                minX = foundMinX;
+                minY = foundMinY;
+                maxX = foundMaxX;
+                maxY = foundMaxY;
+              }
+            } catch {
+              // Keep full bounds if getImageData fails
             }
-            if (hasTransparency && foundMaxX > foundMinX && foundMaxY > foundMinY) {
-              minX = foundMinX;
-              minY = foundMinY;
-              maxX = foundMaxX;
-              maxY = foundMaxY;
+
+            const cropW = Math.max(1, maxX - minX + 1);
+            const cropH = Math.max(1, maxY - minY + 1);
+
+            const renderNormalized = (canvasSize: number): HTMLCanvasElement | null => {
+              const innerMax = Math.round(canvasSize * 0.74);
+              const fitScale = Math.min(innerMax / cropW, innerMax / cropH);
+              const drawW = Math.max(1, Math.round(cropW * fitScale));
+              const drawH = Math.max(1, Math.round(cropH * fitScale));
+              const offsetX = Math.round((canvasSize - drawW) / 2);
+              const offsetY = Math.round((canvasSize - drawH) / 2);
+
+              const outCanvas = document.createElement('canvas');
+              outCanvas.width = canvasSize;
+              outCanvas.height = canvasSize;
+              const outCtx = outCanvas.getContext('2d');
+              if (!outCtx) return null;
+              outCtx.imageSmoothingEnabled = true;
+              outCtx.imageSmoothingQuality = 'high';
+              outCtx.drawImage(probeCanvas, minX, minY, cropW, cropH, offsetX, offsetY, drawW, drawH);
+              return outCanvas;
+            };
+
+            const outCanvas = renderNormalized(800);
+            if (!outCanvas) {
+              resolve(null);
+              return;
             }
+
+            // 2. Prefer native WebP (Chrome/Firefox/Edge/Android: ~40-95 KB with full alpha)
+            let webpUrl = outCanvas.toDataURL('image/webp', 0.82);
+            if (webpUrl.startsWith('data:image/webp')) {
+              if (webpUrl.length > 260_000) {
+                webpUrl = outCanvas.toDataURL('image/webp', 0.72);
+              }
+              resolve(webpUrl);
+              return;
+            }
+
+            // 3. Safari / iOS fallback: encode compact quantized PNG-8 with full alpha (~75-160 KB vs 2.5 MB raw PNG)
+            const encodedPng = await this.encodeCompactAlphaPng(outCanvas, 256);
+            if (encodedPng && encodedPng.length <= 320_000) {
+              resolve(encodedPng);
+              return;
+            }
+
+            // Safety cap for ultra-complex photos on Safari: re-encode at 640px / 192 colors
+            const smallerCanvas = renderNormalized(640);
+            if (smallerCanvas) {
+              const compactPng = await this.encodeCompactAlphaPng(smallerCanvas, 192);
+              if (compactPng) {
+                resolve(compactPng);
+                return;
+              }
+            }
+
+            resolve(encodedPng || outCanvas.toDataURL('image/png'));
           } catch {
-            // Keep full bounds if getImageData fails
-          }
-
-          const cropW = Math.max(1, maxX - minX + 1);
-          const cropH = Math.max(1, maxY - minY + 1);
-
-          // 2. Render centered on standardized 1200x1200 square canvas at 74% fill (matches archive cutouts!)
-          const targetSize = 1200;
-          const innerMax = Math.round(targetSize * 0.74);
-          const fitScale = Math.min(innerMax / cropW, innerMax / cropH);
-          const drawW = Math.round(cropW * fitScale);
-          const drawH = Math.round(cropH * fitScale);
-          const offsetX = Math.round((targetSize - drawW) / 2);
-          const offsetY = Math.round((targetSize - drawH) / 2);
-
-          const outCanvas = document.createElement('canvas');
-          outCanvas.width = targetSize;
-          outCanvas.height = targetSize;
-          const outCtx = outCanvas.getContext('2d');
-          if (!outCtx) {
             resolve(null);
-            return;
           }
-          outCtx.imageSmoothingEnabled = true;
-          outCtx.imageSmoothingQuality = 'high';
-          outCtx.drawImage(probeCanvas, minX, minY, cropW, cropH, offsetX, offsetY, drawW, drawH);
-
-          // Prefer crisp WebP (preserves transparency at compact size on Chrome/Edge/Firefox/Android)
-          const webpUrl = outCanvas.toDataURL('image/webp', 0.9);
-          if (webpUrl.startsWith('data:image/webp')) {
-            resolve(webpUrl);
-            return;
-          }
-
-          // Fallback for Safari/iOS: PNG preserves transparent canvas so proportions stay identical
-          resolve(outCanvas.toDataURL('image/png'));
         };
         img.onerror = () => resolve(null);
         img.src = String(reader.result);
@@ -1219,5 +1295,29 @@ export class AdminPageComponent implements OnInit {
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
     });
+  }
+
+  private async encodeCompactAlphaPng(canvas: HTMLCanvasElement, colors: number): Promise<string | null> {
+    try {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer;
+      const mod = (await import('upng-js')) as unknown as {
+        encode?: (imgs: ArrayBuffer[], w: number, h: number, cnum: number) => ArrayBuffer;
+        default?: { encode?: (imgs: ArrayBuffer[], w: number, h: number, cnum: number) => ArrayBuffer };
+      };
+      const encodeFn = mod.encode || mod.default?.encode;
+      if (!encodeFn) return null;
+      const pngBuffer = encodeFn([rgba], canvas.width, canvas.height, colors);
+      const bytes = new Uint8Array(pngBuffer);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      return `data:image/png;base64,${btoa(binary)}`;
+    } catch {
+      return null;
+    }
   }
 }

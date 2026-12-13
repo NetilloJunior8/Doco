@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, map, tap, throwError, timeout } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse } from '../models/catalog.models';
 
@@ -8,6 +8,7 @@ const AUTH_STORAGE_KEY = 'thedocoo_supabase_auth_v2';
 const LOCK_STORAGE_KEY = 'thedocoo_auth_lock_v1';
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+const EXPIRY_BUFFER_MS = 2 * 60 * 1000; // Refresh proactively 2 min before expiry
 
 const ALLOWED_OWNER_EMAILS = new Set(['admin@thedocoo.com', 'admin@doco.mx']);
 
@@ -37,6 +38,7 @@ export class AuthService {
   private readonly supabaseAuthUrl = `${environment.supabaseUrl}/auth/v1`;
 
   private readonly sessionSignal = signal<StoredSession | null>(this.loadSession());
+  private refreshInFlight$: Observable<string | null> | null = null;
 
   readonly session = this.sessionSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.sessionSignal() !== null);
@@ -103,7 +105,41 @@ export class AuthService {
       );
   }
 
+  /**
+   * Returns a valid access token, proactively refreshing it if it is expired or
+   * about to expire within 2 minutes. Uses a single-flight lock so concurrent
+   * writes never trigger duplicate refresh calls.
+   */
+  ensureFreshToken(): Observable<string | null> {
+    const current = this.sessionSignal();
+    if (!current?.accessToken) {
+      return of(null);
+    }
+    if (!this.isTokenExpiringSoon(current)) {
+      return of(current.accessToken);
+    }
+    if (!current.refreshToken) {
+      return of(current.accessToken);
+    }
+    return this.refreshSession().pipe(catchError(() => of(current.accessToken)));
+  }
+
+  /**
+   * Silently refreshes the admin session in the background if close to expiry.
+   */
+  refreshSessionIfNeeded(): void {
+    const current = this.sessionSignal();
+    if (!current?.refreshToken) return;
+    if (this.isTokenExpiringSoon(current)) {
+      this.refreshSession().subscribe({ error: () => {} });
+    }
+  }
+
   refreshSession(): Observable<string | null> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
     const current = this.sessionSignal();
     if (!current?.refreshToken) {
       return throwError(() => new Error('Sin refresh token.'));
@@ -114,14 +150,14 @@ export class AuthService {
       'Content-Type': 'application/json'
     });
 
-    return this.http
+    this.refreshInFlight$ = this.http
       .post<SupabaseAuthResponse>(
         `${this.supabaseAuthUrl}/token?grant_type=refresh_token`,
         { refresh_token: current.refreshToken },
         { headers }
       )
       .pipe(
-        timeout(12000),
+        timeout(15000),
         map((res) => {
           const stored: StoredSession = {
             ...current,
@@ -132,11 +168,18 @@ export class AuthService {
           };
           this.persistSession(stored);
           return stored.accessToken;
-        })
+        }),
+        finalize(() => {
+          this.refreshInFlight$ = null;
+        }),
+        shareReplay(1)
       );
+
+    return this.refreshInFlight$;
   }
 
   logout(): void {
+    this.refreshInFlight$ = null;
     this.sessionSignal.set(null);
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
@@ -144,6 +187,25 @@ export class AuthService {
     } catch {
       // Ignore storage failures
     }
+  }
+
+  private isTokenExpiringSoon(session: StoredSession): boolean {
+    if (session.expiresAt && Number.isFinite(session.expiresAt)) {
+      return Date.now() >= session.expiresAt - EXPIRY_BUFFER_MS;
+    }
+    // Fallback: decode JWT exp claim directly
+    try {
+      const parts = session.accessToken.split('.');
+      if (parts.length === 3) {
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number };
+        if (payload.exp) {
+          return Date.now() >= payload.exp * 1000 - EXPIRY_BUFFER_MS;
+        }
+      }
+    } catch {
+      // Ignore decode error
+    }
+    return false;
   }
 
   private getLockRemainingMs(): number {
