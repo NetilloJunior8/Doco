@@ -98,14 +98,10 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
           <textarea [(ngModel)]="description" name="description" rows="2" placeholder="Detalles de la prenda, estado, gráficos..." maxlength="500" required></textarea>
         </label>
 
-        <div class="grid-4">
+        <div class="grid-3">
           <label class="font-mono">
             <span>PRECIO MXN</span>
             <input type="number" [(ngModel)]="priceMxn" name="priceMxn" min="0" required />
-          </label>
-          <label class="font-mono">
-            <span>TALLA</span>
-            <input type="text" [(ngModel)]="sizeLabel" name="sizeLabel" placeholder="L / XL / M" maxlength="16" required />
           </label>
           <label class="font-mono">
             <span>MEDIDAS (OPCIONAL)</span>
@@ -117,42 +113,145 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
           </label>
         </div>
 
-        <div class="grid-4">
-          <label class="font-mono">
-            <span>CATEGORÍA</span>
-            <select [(ngModel)]="categoryId" name="categoryId" required>
-              @for (c of categories(); track c.id) {
-                <option [ngValue]="c.id">{{ c.name }}</option>
+        <!-- NEW PIECE AVAILABLE SIZES (XS TO XXL) -->
+        <div class="custom-opt-block font-mono">
+          <span class="opt-block-label">TALLAS DISPONIBLES PARA ESTA PRENDA (CLIC PARA ACTIVAR O AGOTAR)</span>
+          <div class="size-toggle-pills">
+            @for (sz of standardSizes; track sz) {
+              <button
+                type="button"
+                class="size-toggle-btn"
+                [class.is-available]="newPieceSizes().includes(sz)"
+                [class.is-agotada]="!newPieceSizes().includes(sz)"
+                (click)="toggleNewPieceSize(sz)"
+              >
+                {{ sz }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- CUSTOMIZABLE OPTIONS: CATEGORY, BRAND, ERA, CONDITION -->
+        <div class="grid-2 custom-opts-grid font-mono">
+          <div class="custom-opt-field">
+            <span class="opt-block-label">CATEGORÍA (ELIGE O ESCRIBE LA TUYA)</span>
+            <div class="opt-input-row">
+              <input
+                type="text"
+                [(ngModel)]="categoryName"
+                name="categoryName"
+                placeholder="Ej. Playeras, Hoodies, Gorras..."
+                maxlength="60"
+                required
+              />
+              <button
+                type="button"
+                class="mini-btn mini-btn--zero"
+                (click)="saveCustomOption('categories', categoryName)"
+                title="Guardar esta categoría en tus opciones"
+              >
+                + GUARDAR
+              </button>
+            </div>
+            <div class="opt-chips">
+              @for (opt of customCatalog.adminOptions().categories; track opt) {
+                <span class="opt-chip" [class.is-active]="categoryName === opt">
+                  <button type="button" class="opt-chip__pick" (click)="categoryName = opt">{{ opt }}</button>
+                  <button type="button" class="opt-chip__del" (click)="removeCustomOption('categories', opt)" title="Quitar opción">×</button>
+                </span>
               }
-            </select>
-          </label>
-          <label class="font-mono">
-            <span>MARCA</span>
-            <select [(ngModel)]="brandId" name="brandId" required>
-              @for (b of brands(); track b.id) {
-                <option [ngValue]="b.id">{{ b.name }}</option>
+            </div>
+          </div>
+
+          <div class="custom-opt-field">
+            <span class="opt-block-label">MARCA (ELIGE O ESCRIBE LA TUYA)</span>
+            <div class="opt-input-row">
+              <input
+                type="text"
+                [(ngModel)]="brandName"
+                name="brandName"
+                placeholder="Ej. Ed Hardy, Carhartt, Propia..."
+                maxlength="60"
+                required
+              />
+              <button
+                type="button"
+                class="mini-btn mini-btn--zero"
+                (click)="saveCustomOption('brands', brandName)"
+                title="Guardar esta marca en tus opciones"
+              >
+                + GUARDAR
+              </button>
+            </div>
+            <div class="opt-chips">
+              @for (opt of customCatalog.adminOptions().brands; track opt) {
+                <span class="opt-chip" [class.is-active]="brandName === opt">
+                  <button type="button" class="opt-chip__pick" (click)="brandName = opt">{{ opt }}</button>
+                  <button type="button" class="opt-chip__del" (click)="removeCustomOption('brands', opt)" title="Quitar opción">×</button>
+                </span>
               }
-            </select>
-          </label>
-          <label class="font-mono">
-            <span>ERA / ESTILO</span>
-            <select [(ngModel)]="styleEra" name="styleEra">
-              <option value="VINTAGE">VINTAGE</option>
-              <option value="STREETWEAR">STREETWEAR</option>
-              <option value="Y2K">Y2K</option>
-              <option value="WORKWEAR">WORKWEAR</option>
-              <option value="ARCHIVE">ARCHIVE</option>
-            </select>
-          </label>
-          <label class="font-mono">
-            <span>CONDICIÓN</span>
-            <select [(ngModel)]="conditionGrade" name="conditionGrade">
-              <option value="MINT_9_10">MINT 9/10</option>
-              <option value="VINTAGE_8_10">VINTAGE 8/10</option>
-              <option value="DEADSTOCK">DEADSTOCK</option>
-              <option value="DISTRESSED">DISTRESSED</option>
-            </select>
-          </label>
+            </div>
+          </div>
+
+          <div class="custom-opt-field">
+            <span class="opt-block-label">ERA / ESTILO (ELIGE O ESCRIBE EL TUYO)</span>
+            <div class="opt-input-row">
+              <input
+                type="text"
+                [(ngModel)]="styleEraInput"
+                name="styleEraInput"
+                placeholder="Ej. Y2K, VINTAGE, 90S, LUXURY..."
+                maxlength="40"
+                required
+              />
+              <button
+                type="button"
+                class="mini-btn mini-btn--zero"
+                (click)="saveCustomOption('eras', styleEraInput)"
+                title="Guardar este estilo en tus opciones"
+              >
+                + GUARDAR
+              </button>
+            </div>
+            <div class="opt-chips">
+              @for (opt of customCatalog.adminOptions().eras; track opt) {
+                <span class="opt-chip" [class.is-active]="styleEraInput === opt">
+                  <button type="button" class="opt-chip__pick" (click)="styleEraInput = opt">{{ opt }}</button>
+                  <button type="button" class="opt-chip__del" (click)="removeCustomOption('eras', opt)" title="Quitar opción">×</button>
+                </span>
+              }
+            </div>
+          </div>
+
+          <div class="custom-opt-field">
+            <span class="opt-block-label">CONDICIÓN (ELIGE O ESCRIBE LA TUYA)</span>
+            <div class="opt-input-row">
+              <input
+                type="text"
+                [(ngModel)]="conditionInput"
+                name="conditionInput"
+                placeholder="Ej. NUEVA 10/10, 9/10, VINTAGE..."
+                maxlength="40"
+                required
+              />
+              <button
+                type="button"
+                class="mini-btn mini-btn--zero"
+                (click)="saveCustomOption('conditions', conditionInput)"
+                title="Guardar esta condición en tus opciones"
+              >
+                + GUARDAR
+              </button>
+            </div>
+            <div class="opt-chips">
+              @for (opt of customCatalog.adminOptions().conditions; track opt) {
+                <span class="opt-chip" [class.is-active]="conditionInput === opt">
+                  <button type="button" class="opt-chip__pick" (click)="conditionInput = opt">{{ opt }}</button>
+                  <button type="button" class="opt-chip__del" (click)="removeCustomOption('conditions', opt)" title="Quitar opción">×</button>
+                </span>
+              }
+            </div>
+          </div>
         </div>
 
         <!-- DIRECT PHOTO UPLOADER -->
@@ -361,17 +460,18 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
     }
     .size-toggle-pills {
       display: inline-flex;
+      flex-wrap: wrap;
       gap: 0.3rem;
     }
     .size-toggle-btn {
-      width: 34px;
+      min-width: 34px;
       height: 30px;
-      padding: 0;
+      padding: 0 0.35rem;
       border: 1px solid var(--border-strong);
       font-family: inherit;
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       cursor: pointer;
       transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
     }
@@ -386,6 +486,85 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
       border-color: var(--border-subtle);
       text-decoration: line-through;
       opacity: 0.45;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.9rem;
+    }
+    .custom-opt-block {
+      margin: 0.35rem 0 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .custom-opts-grid {
+      margin-bottom: 1.15rem;
+    }
+    .custom-opt-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-void);
+    }
+    .opt-block-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .opt-input-row {
+      display: flex;
+      gap: 0.45rem;
+      align-items: stretch;
+    }
+    .opt-input-row input {
+      flex: 1;
+      min-width: 0;
+    }
+    .opt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.15rem;
+    }
+    .opt-chip {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 0.62rem;
+    }
+    .opt-chip.is-active {
+      border-color: var(--text-bone);
+      background: var(--text-bone);
+      color: var(--bg-void);
+    }
+    .opt-chip__pick {
+      background: transparent;
+      border: none;
+      color: inherit;
+      padding: 0.25rem 0.45rem;
+      cursor: pointer;
+      font-size: inherit;
+      letter-spacing: 0.05em;
+    }
+    .opt-chip__del {
+      background: transparent;
+      border: none;
+      border-left: 1px solid currentColor;
+      opacity: 0.55;
+      color: inherit;
+      padding: 0.2rem 0.38rem;
+      cursor: pointer;
+      font-size: 0.72rem;
+      line-height: 1;
+    }
+    .opt-chip__del:hover {
+      opacity: 1;
     }
     .section-sub {
       margin: 0 0 1.25rem;
@@ -591,7 +770,7 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
       cursor: pointer;
     }
     @media (max-width: 760px) {
-      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
       .inv-search { width: 100%; }
     }
   `]
@@ -606,6 +785,7 @@ export class AdminPageComponent implements OnInit {
   protected readonly categories = signal<Category[]>(FALLBACK_CATEGORIES);
   protected readonly brands = signal<Brand[]>(FALLBACK_BRANDS);
   protected readonly uploadedImages = signal<string[]>([]);
+  protected readonly newPieceSizes = signal<StandardSize[]>([...STANDARD_SIZES]);
   protected readonly saving = signal(false);
   protected readonly feedback = signal('');
   protected readonly inventoryFilter = signal('');
@@ -624,27 +804,68 @@ export class AdminPageComponent implements OnInit {
   protected title = '';
   protected description = '';
   protected priceMxn = 1450;
-  protected sizeLabel = 'L';
   protected measurements = 'Verificadas por Thedocoo';
   protected stock = 1;
-  protected categoryId = 1;
-  protected brandId = 1;
-  protected styleEra: StyleEra = 'Y2K';
-  protected conditionGrade: GarmentCondition = 'MINT_9_10';
+  protected categoryName = 'Playeras Gráficas';
+  protected brandName = 'Vintage';
+  protected styleEraInput = 'Y2K';
+  protected conditionInput = 'MINT 9/10';
   protected imageUrl = '';
 
   ngOnInit(): void {
+    const opts = this.customCatalog.adminOptions();
+    if (opts.categories.length) this.categoryName = opts.categories[0];
+    if (opts.brands.length) this.brandName = opts.brands[0];
+    if (opts.eras.length) this.styleEraInput = opts.eras[0];
+    if (opts.conditions.length) this.conditionInput = opts.conditions[0];
+
     this.catalogService.getCategories().subscribe((c) => {
-      if (c?.length) {
-        this.categories.set(c);
-        this.categoryId = c[0].id;
-      }
+      if (c?.length) this.categories.set(c);
     });
     this.catalogService.getBrands().subscribe((b) => {
-      if (b?.length) {
-        this.brands.set(b);
-        this.brandId = b[0].id;
-      }
+      if (b?.length) this.brands.set(b);
+    });
+  }
+
+  protected toggleNewPieceSize(sz: StandardSize): void {
+    this.newPieceSizes.update((curr) =>
+      curr.includes(sz) ? curr.filter((s) => s !== sz) : [...curr, sz]
+    );
+  }
+
+  protected saveCustomOption(
+    field: 'categories' | 'brands' | 'eras' | 'conditions',
+    rawValue: string
+  ): void {
+    if (!this.auth.isAdmin()) return;
+    const clean = (rawValue || '').replace(/[<>]/g, '').trim();
+    if (!clean) return;
+    const current = this.customCatalog.adminOptions();
+    const list = current[field];
+    if (list.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+      this.feedback.set(`"${clean}" ya está en tus opciones guardadas.`);
+      return;
+    }
+    const next = { ...current, [field]: [...list, clean] };
+    this.customCatalog.saveAdminOptions(next, (_synced, msg) => {
+      this.feedback.set(`Opción "${clean}" guardada. ${msg}`);
+    });
+  }
+
+  protected removeCustomOption(
+    field: 'categories' | 'brands' | 'eras' | 'conditions',
+    value: string
+  ): void {
+    if (!this.auth.isAdmin()) return;
+    const current = this.customCatalog.adminOptions();
+    const nextList = current[field].filter((item) => item !== value);
+    if (nextList.length === 0) {
+      this.feedback.set('Debe quedar al menos una opción en cada lista.');
+      return;
+    }
+    const next = { ...current, [field]: nextList };
+    this.customCatalog.saveAdminOptions(next, (_synced, msg) => {
+      this.feedback.set(`Opción "${value}" quitada. ${msg}`);
     });
   }
 
@@ -668,7 +889,7 @@ export class AdminPageComponent implements OnInit {
     }
     if (compressed.length > 0) {
       this.uploadedImages.update((prev) => [...prev, ...compressed]);
-      this.feedback.set(`${compressed.length} foto(s) de alta calidad lista(s) para publicar.`);
+      this.feedback.set(`${compressed.length} foto(s) ajustadas al mismo tamaño del catálogo y listas para publicar.`);
     }
     input.value = '';
   }
@@ -754,14 +975,14 @@ export class AdminPageComponent implements OnInit {
 
   protected restoreDeleted(): void {
     if (!this.auth.isAdmin()) return;
-    this.inventoryFeedback.set('Restaurando prendas en el servidor...');
+    this.inventoryFeedback.set('Restaurando prendas en Supabase...');
     this.customCatalog.restoreAllHidden((_synced, msg) => {
       this.inventoryFeedback.set(msg);
     });
   }
 
   protected refreshFromServer(): void {
-    this.inventoryFeedback.set('Actualizando inventario desde el servidor...');
+    this.inventoryFeedback.set('Actualizando inventario desde Supabase...');
     this.customCatalog.syncFromServer();
   }
 
@@ -783,15 +1004,62 @@ export class AdminPageComponent implements OnInit {
     }
 
     this.saving.set(true);
-    this.feedback.set('Publicando prenda en el servidor...');
+    this.feedback.set('Publicando prenda en Supabase...');
 
     const sanitize = (s: string) => s.replace(/[<>]/g, '').trim();
-    const cat = this.categories().find((c) => c.id === this.categoryId) || FALLBACK_CATEGORIES[0];
-    const br = this.brands().find((b) => b.id === this.brandId) || FALLBACK_BRANDS[0];
+    const toSlug = (s: string) =>
+      s
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'custom';
+
+    const cleanCatName = sanitize(this.categoryName) || 'Catálogo';
+    const cleanBrandName = sanitize(this.brandName) || 'Thedocoo';
+    const cleanEra = sanitize(this.styleEraInput).toUpperCase() || 'ARCHIVE';
+    const cleanCondition = sanitize(this.conditionInput).toUpperCase() || 'MINT 9/10';
     const cleanSku = sanitize(this.sku).toUpperCase();
     const cleanTitle = sanitize(this.title);
     const cleanDesc = sanitize(this.description);
-    const slug = `${cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${cleanSku.toLowerCase()}`;
+    const slug = `${toSlug(cleanTitle)}-${cleanSku.toLowerCase()}`;
+
+    // Auto-save any newly typed custom options into the admin's reusable lists
+    const currentOpts = this.customCatalog.adminOptions();
+    const ensureOpt = (arr: string[], val: string) =>
+      arr.some((x) => x.toLowerCase() === val.toLowerCase()) ? arr : [...arr, val];
+    const nextOpts = {
+      categories: ensureOpt(currentOpts.categories, cleanCatName),
+      brands: ensureOpt(currentOpts.brands, cleanBrandName),
+      eras: ensureOpt(currentOpts.eras, cleanEra),
+      conditions: ensureOpt(currentOpts.conditions, cleanCondition)
+    };
+    if (JSON.stringify(nextOpts) !== JSON.stringify(currentOpts)) {
+      this.customCatalog.saveAdminOptions(nextOpts);
+    }
+
+    const existingCat = FALLBACK_CATEGORIES.find(
+      (c) => c.name.toLowerCase() === cleanCatName.toLowerCase() || c.slug === toSlug(cleanCatName)
+    );
+    const cat: Category = existingCat || {
+      id: Date.now() % 100000,
+      name: cleanCatName,
+      slug: toSlug(cleanCatName),
+      description: cleanCatName,
+      imageUrl: photos[0],
+      displayOrder: 99
+    };
+
+    const existingBrand = FALLBACK_BRANDS.find(
+      (b) => b.name.toLowerCase() === cleanBrandName.toLowerCase() || b.slug === toSlug(cleanBrandName)
+    );
+    const br: Brand = existingBrand || {
+      id: (Date.now() % 100000) + 1,
+      name: cleanBrandName,
+      slug: toSlug(cleanBrandName),
+      originCountry: 'MX',
+      featured: true
+    };
 
     const images: ProductImage[] = photos.map((url, idx) => ({
       imageUrl: url,
@@ -805,6 +1073,10 @@ export class AdminPageComponent implements OnInit {
       primaryImage: idx === 0
     }));
 
+    const chosenSizes = this.newPieceSizes();
+    const encodedSizes = encodeAvailableSizes(chosenSizes);
+    const computedStock = chosenSizes.length === 0 ? 0 : Math.max(0, Number(this.stock) || 0);
+
     const newProduct: ProductDetail = {
       id: Date.now(),
       sku: cleanSku,
@@ -813,11 +1085,11 @@ export class AdminPageComponent implements OnInit {
       description: cleanDesc,
       priceMxn: Math.max(0, Number(this.priceMxn) || 0),
       compareAtPriceMxn: null,
-      sizeLabel: sanitize(this.sizeLabel).toUpperCase() || 'L',
+      sizeLabel: encodedSizes,
       measurements: sanitize(this.measurements) || 'Verificadas por Thedocoo',
-      styleEra: this.styleEra,
-      conditionGrade: this.conditionGrade,
-      stock: Math.max(0, Number(this.stock) || 0),
+      styleEra: cleanEra as StyleEra,
+      conditionGrade: cleanCondition as GarmentCondition,
+      stock: computedStock,
       dropTag: 'NEW DROP',
       featured: true,
       category: cat,
@@ -835,6 +1107,7 @@ export class AdminPageComponent implements OnInit {
     this.description = '';
     this.imageUrl = '';
     this.uploadedImages.set([]);
+    this.newPieceSizes.set([...STANDARD_SIZES]);
   }
 
   protected logout(): void {
@@ -842,49 +1115,103 @@ export class AdminPageComponent implements OnInit {
     this.router.navigateByUrl('/');
   }
 
+  /**
+   * Normalizes every admin-uploaded photo (from PC or phone) onto a standardized
+   * 1200x1200 square transparent canvas with ~74% garment fill ratio after trimming
+   * excess transparent padding, matching the exact visual scale of all archive cutouts.
+   */
   private compressImage(file: File): Promise<string | null> {
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 1600;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width >= height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
+          const srcW = img.naturalWidth || img.width;
+          const srcH = img.naturalHeight || img.height;
+
+          // 1. Draw onto a probe canvas (max 1200px) to trim empty transparent margins if present
+          const probeScale = Math.min(1, 1200 / Math.max(srcW, srcH));
+          const probeW = Math.max(1, Math.round(srcW * probeScale));
+          const probeH = Math.max(1, Math.round(srcH * probeScale));
+          const probeCanvas = document.createElement('canvas');
+          probeCanvas.width = probeW;
+          probeCanvas.height = probeH;
+          const probeCtx = probeCanvas.getContext('2d');
+          if (!probeCtx) {
             resolve(null);
             return;
           }
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, 0, 0, width, height);
+          probeCtx.imageSmoothingEnabled = true;
+          probeCtx.imageSmoothingQuality = 'high';
+          probeCtx.drawImage(img, 0, 0, probeW, probeH);
 
-          // Prefer crisp WebP (preserves transparency at small size) when browser supports it
-          const webpUrl = canvas.toDataURL('image/webp', 0.92);
+          let minX = 0;
+          let minY = 0;
+          let maxX = probeW - 1;
+          let maxY = probeH - 1;
+          let hasTransparency = false;
+
+          try {
+            const imgData = probeCtx.getImageData(0, 0, probeW, probeH).data;
+            let foundMinX = probeW;
+            let foundMinY = probeH;
+            let foundMaxX = 0;
+            let foundMaxY = 0;
+            for (let y = 0; y < probeH; y += 2) {
+              for (let x = 0; x < probeW; x += 2) {
+                const alpha = imgData[(y * probeW + x) * 4 + 3];
+                if (alpha < 245) hasTransparency = true;
+                if (alpha > 16) {
+                  if (x < foundMinX) foundMinX = x;
+                  if (x > foundMaxX) foundMaxX = x;
+                  if (y < foundMinY) foundMinY = y;
+                  if (y > foundMaxY) foundMaxY = y;
+                }
+              }
+            }
+            if (hasTransparency && foundMaxX > foundMinX && foundMaxY > foundMinY) {
+              minX = foundMinX;
+              minY = foundMinY;
+              maxX = foundMaxX;
+              maxY = foundMaxY;
+            }
+          } catch {
+            // Keep full bounds if getImageData fails
+          }
+
+          const cropW = Math.max(1, maxX - minX + 1);
+          const cropH = Math.max(1, maxY - minY + 1);
+
+          // 2. Render centered on standardized 1200x1200 square canvas at 74% fill (matches archive cutouts!)
+          const targetSize = 1200;
+          const innerMax = Math.round(targetSize * 0.74);
+          const fitScale = Math.min(innerMax / cropW, innerMax / cropH);
+          const drawW = Math.round(cropW * fitScale);
+          const drawH = Math.round(cropH * fitScale);
+          const offsetX = Math.round((targetSize - drawW) / 2);
+          const offsetY = Math.round((targetSize - drawH) / 2);
+
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = targetSize;
+          outCanvas.height = targetSize;
+          const outCtx = outCanvas.getContext('2d');
+          if (!outCtx) {
+            resolve(null);
+            return;
+          }
+          outCtx.imageSmoothingEnabled = true;
+          outCtx.imageSmoothingQuality = 'high';
+          outCtx.drawImage(probeCanvas, minX, minY, cropW, cropH, offsetX, offsetY, drawW, drawH);
+
+          // Prefer crisp WebP (preserves transparency at compact size on Chrome/Edge/Firefox/Android)
+          const webpUrl = outCanvas.toDataURL('image/webp', 0.9);
           if (webpUrl.startsWith('data:image/webp')) {
             resolve(webpUrl);
             return;
           }
 
-          // Fallback for Safari/iOS: preserve transparency on PNG, else high-quality JPEG
-          const isPng = file.type === 'image/png';
-          resolve(
-            isPng
-              ? canvas.toDataURL('image/png')
-              : canvas.toDataURL('image/jpeg', 0.92)
-          );
+          // Fallback for Safari/iOS: PNG preserves transparent canvas so proportions stay identical
+          resolve(outCanvas.toDataURL('image/png'));
         };
         img.onerror = () => resolve(null);
         img.src = String(reader.result);

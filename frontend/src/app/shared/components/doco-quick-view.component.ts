@@ -606,22 +606,24 @@ import {
 
     .size-selector__pills {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 0.55rem;
+      gap: 0.45rem;
+      max-width: 340px;
     }
 
     .size-pill {
-      min-width: 48px;
-      height: 36px;
-      padding: 0 0.75rem;
+      min-width: 44px;
+      height: 35px;
+      padding: 0 0.65rem;
       background: transparent;
       border: 1px solid var(--border-strong);
       color: var(--text-bone);
       font-family: inherit;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 600;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
       cursor: pointer;
       transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }

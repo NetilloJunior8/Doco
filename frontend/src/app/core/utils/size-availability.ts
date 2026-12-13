@@ -1,9 +1,9 @@
-export const STANDARD_SIZES = ['S', 'M', 'L'] as const;
+export const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 export type StandardSize = (typeof STANDARD_SIZES)[number];
 
 /**
  * Parses `sizeLabel` (either legacy single size like "M"/"XL" or encoded "SIZES:S,L" / "SIZES:")
- * into the list of currently available standard sizes (S, M, L).
+ * into the list of currently available standard sizes (XS, S, M, L, XL, XXL).
  */
 export function parseAvailableSizes(sizeLabel?: string | null, stock = 1): StandardSize[] {
   if (stock <= 0) return [];

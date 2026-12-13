@@ -11,18 +11,18 @@ export function formatMxn(amount: number | null | undefined): string {
   return MXN_FORMATTER.format(amount) + ' MXN';
 }
 
-const CONDITION_LABELS: Record<GarmentCondition, string> = {
+const CONDITION_LABELS: Record<string, string> = {
   DEADSTOCK: 'DEADSTOCK // NUEVO',
   MINT_9_10: 'MINT 9/10',
   VINTAGE_8_10: 'VINTAGE 8/10',
   DISTRESSED: 'FADE & DISTRESSED'
 };
 
-export function formatCondition(condition: GarmentCondition): string {
+export function formatCondition(condition: GarmentCondition | string): string {
   return CONDITION_LABELS[condition] ?? condition;
 }
 
-const ERA_LABELS: Record<StyleEra, string> = {
+const ERA_LABELS: Record<string, string> = {
   VINTAGE: 'VINTAGE',
   STREETWEAR: 'STREETWEAR',
   Y2K: 'Y2K',
@@ -30,6 +30,6 @@ const ERA_LABELS: Record<StyleEra, string> = {
   ARCHIVE: 'ARCHIVE'
 };
 
-export function formatEra(era: StyleEra): string {
+export function formatEra(era: StyleEra | string): string {
   return ERA_LABELS[era] ?? era;
 }

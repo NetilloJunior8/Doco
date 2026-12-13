@@ -9,12 +9,44 @@ import { FALLBACK_PRODUCTS } from './catalog.fallback.data';
 const STORAGE_KEY = 'thedocoo_custom_products_v1';
 const OVERRIDES_KEY = 'thedocoo_catalog_overrides_v1';
 const HIDDEN_SKUS_KEY = 'thedocoo_hidden_skus_v1';
+const ADMIN_OPTIONS_KEY = 'thedocoo_admin_options_v1';
+const ADMIN_OPTIONS_SKU = '__ADMIN_OPTIONS__';
 
 export interface ProductOverride {
   stock?: number;
   priceMxn?: number;
   sizeLabel?: string;
 }
+
+export interface AdminCatalogOptions {
+  categories: string[];
+  brands: string[];
+  eras: string[];
+  conditions: string[];
+}
+
+export const DEFAULT_ADMIN_OPTIONS: AdminCatalogOptions = {
+  categories: [
+    'Playeras Gráficas',
+    'Camisas & Garage',
+    'Outerwear & Chamarras',
+    'Sudaderas & Crewnecks',
+    'Sin Mangas & Muscle',
+    'Pantalones & Denim'
+  ],
+  brands: [
+    'Ed Hardy',
+    'Diesel',
+    'Harley-Davidson',
+    'Southpole',
+    'Nike',
+    'Polo Ralph Lauren',
+    'Vans',
+    'Vintage'
+  ],
+  eras: ['VINTAGE', 'Y2K', 'STREETWEAR', 'WORKWEAR', 'ARCHIVE'],
+  conditions: ['MINT 9/10', 'VINTAGE 8/10', 'DEADSTOCK', 'NUEVA 10/10', 'DISTRESSED']
+};
 
 export type SyncStatus = 'synced' | 'syncing' | 'local-only' | 'error';
 
@@ -24,14 +56,14 @@ interface SupabaseOverrideRow {
   price_mxn: number | null;
   size_label: string | null;
   hidden: boolean;
-  custom_product_json: ProductDetail | null;
+  custom_product_json: unknown;
   updated_at?: string;
 }
 
 /**
  * Real-time catalog synchronization backed directly by Supabase PostgreSQL + RLS.
  * Zero cold starts, ~60ms global reads, and permanent multi-device sync for
- * stock, agotado, prices, sizes, deleted items, and newly uploaded garments.
+ * stock, agotado, prices, sizes, deleted items, custom options, and uploaded garments.
  */
 @Injectable({ providedIn: 'root' })
 export class CustomCatalogService {
@@ -41,6 +73,7 @@ export class CustomCatalogService {
   readonly customProducts = signal<ProductDetail[]>(this.loadFromStorage());
   readonly overrides = signal<Record<string, ProductOverride>>(this.loadOverrides());
   readonly hiddenSkus = signal<string[]>(this.loadHiddenSkus());
+  readonly adminOptions = signal<AdminCatalogOptions>(this.loadAdminOptions());
   readonly isSyncedWithServer = signal<boolean>(false);
   readonly syncStatus = signal<SyncStatus>('syncing');
   readonly syncMessage = signal<string>('Conectando con Supabase...');
@@ -53,7 +86,7 @@ export class CustomCatalogService {
     const customSkus = new Set(this.customProducts().map((p) => p.sku));
     const fallbackFiltered = FALLBACK_PRODUCTS.filter((p) => !customSkus.has(p.sku));
     const combined = [...this.customProducts(), ...fallbackFiltered].filter(
-      (p) => !hidden.has(p.sku)
+      (p) => p.sku !== ADMIN_OPTIONS_SKU && !hidden.has(p.sku)
     );
     return combined.map((p) => this.applyOverride(p, map[p.sku]));
   });
@@ -78,9 +111,16 @@ export class CustomCatalogService {
           const serverOverrides: Record<string, ProductOverride> = {};
           const serverHidden: string[] = [];
           const serverCustom: ProductDetail[] = [];
+          let serverOptions: AdminCatalogOptions | null = null;
 
           for (const row of rows) {
             if (!row?.sku) continue;
+            if (row.sku === ADMIN_OPTIONS_SKU) {
+              if (row.custom_product_json && typeof row.custom_product_json === 'object') {
+                serverOptions = this.normalizeOptions(row.custom_product_json as Partial<AdminCatalogOptions>);
+              }
+              continue;
+            }
             if (row.hidden) {
               serverHidden.push(row.sku);
             }
@@ -92,14 +132,15 @@ export class CustomCatalogService {
               };
             }
             if (row.custom_product_json && !row.hidden) {
-              serverCustom.push(row.custom_product_json);
+              serverCustom.push(row.custom_product_json as ProductDetail);
             }
           }
 
           const signature = JSON.stringify({
             o: serverOverrides,
             h: serverHidden,
-            c: serverCustom.map((p) => `${p.sku}:${p.stock}:${p.priceMxn}:${p.sizeLabel}`)
+            c: serverCustom.map((p) => `${p.sku}:${p.stock}:${p.priceMxn}:${p.sizeLabel}`),
+            opts: serverOptions
           });
 
           this.isSyncedWithServer.set(true);
@@ -123,12 +164,37 @@ export class CustomCatalogService {
 
           this.customProducts.set(serverCustom);
           this.saveToStorage(serverCustom);
+
+          if (serverOptions) {
+            this.adminOptions.set(serverOptions);
+            this.saveAdminOptionsLocal(serverOptions);
+          }
         },
         error: () => {
           this.syncStatus.set('error');
           this.syncMessage.set('No se pudo leer Supabase. Verifica permisos SQL o conexión.');
         }
       });
+  }
+
+  saveAdminOptions(next: AdminCatalogOptions, onResult?: (synced: boolean, msg: string) => void): void {
+    const clean = this.normalizeOptions(next);
+    this.adminOptions.set(clean);
+    this.saveAdminOptionsLocal(clean);
+
+    const payload = {
+      sku: ADMIN_OPTIONS_SKU,
+      hidden: true,
+      custom_product_json: clean,
+      updated_at: new Date().toISOString()
+    };
+
+    this.upsertRow(
+      payload,
+      'Opciones personalizadas guardadas en Supabase.',
+      'Opciones guardadas localmente (reconecta sesión para sincronizar).',
+      onResult
+    );
   }
 
   addProduct(product: ProductDetail, onResult?: (synced: boolean, msg: string) => void): void {
@@ -197,7 +263,7 @@ export class CustomCatalogService {
     this.syncStatus.set('syncing');
     this.executeWithAutoRefresh((headers) =>
       this.http.patch(
-        `${this.tableUrl}?hidden=eq.true`,
+        `${this.tableUrl}?hidden=eq.true&sku=neq.${ADMIN_OPTIONS_SKU}`,
         { hidden: false, updated_at: new Date().toISOString() },
         { headers }
       )
@@ -405,6 +471,47 @@ export class CustomCatalogService {
     if (typeof localStorage === 'undefined') return;
     try {
       localStorage.setItem(HIDDEN_SKUS_KEY, JSON.stringify(list));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private normalizeOptions(raw?: Partial<AdminCatalogOptions> | null): AdminCatalogOptions {
+    const cleanList = (arr: unknown, fallback: string[]): string[] => {
+      if (!Array.isArray(arr)) return [...fallback];
+      const unique: string[] = [];
+      for (const item of arr) {
+        if (typeof item !== 'string') continue;
+        const val = item.replace(/[<>]/g, '').trim();
+        if (val && !unique.some((u) => u.toLowerCase() === val.toLowerCase())) {
+          unique.push(val);
+        }
+      }
+      return unique.length > 0 ? unique : [...fallback];
+    };
+    return {
+      categories: cleanList(raw?.categories, DEFAULT_ADMIN_OPTIONS.categories),
+      brands: cleanList(raw?.brands, DEFAULT_ADMIN_OPTIONS.brands),
+      eras: cleanList(raw?.eras, DEFAULT_ADMIN_OPTIONS.eras),
+      conditions: cleanList(raw?.conditions, DEFAULT_ADMIN_OPTIONS.conditions)
+    };
+  }
+
+  private loadAdminOptions(): AdminCatalogOptions {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_ADMIN_OPTIONS };
+    try {
+      const raw = localStorage.getItem(ADMIN_OPTIONS_KEY);
+      if (!raw) return { ...DEFAULT_ADMIN_OPTIONS };
+      return this.normalizeOptions(JSON.parse(raw) as Partial<AdminCatalogOptions>);
+    } catch {
+      return { ...DEFAULT_ADMIN_OPTIONS };
+    }
+  }
+
+  private saveAdminOptionsLocal(opts: AdminCatalogOptions): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(ADMIN_OPTIONS_KEY, JSON.stringify(opts));
     } catch {
       // Ignore storage quota errors
     }

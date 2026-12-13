@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 export type DocoTheme = 'dark' | 'light';
 
@@ -12,27 +12,31 @@ export class ThemeService {
   readonly isLight = computed(() => this.themeSignal() === 'light');
 
   constructor() {
-    effect(() => {
-      const current = this.themeSignal();
-      document.documentElement.setAttribute('data-theme', current);
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) {
-        metaTheme.setAttribute('content', current === 'light' ? '#ffffff' : '#000000');
-      }
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, current);
-      } catch {
-        // Ignore storage restrictions
-      }
-    });
+    this.applyThemeToDom(this.themeSignal());
   }
 
   toggle(): void {
-    this.themeSignal.update((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    const next: DocoTheme = this.themeSignal() === 'dark' ? 'light' : 'dark';
+    this.applyThemeToDom(next);
+    this.themeSignal.set(next);
   }
 
   setTheme(mode: DocoTheme): void {
+    this.applyThemeToDom(mode);
     this.themeSignal.set(mode);
+  }
+
+  private applyThemeToDom(current: DocoTheme): void {
+    document.documentElement.setAttribute('data-theme', current);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', current === 'light' ? '#ffffff' : '#000000');
+    }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, current);
+    } catch {
+      // Ignore storage restrictions
+    }
   }
 
   private loadInitialTheme(): DocoTheme {

@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ArchiveViewService } from '../../core/services/archive-view.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CartService } from '../../core/services/cart.service';
 import { FALLBACK_BRANDS, FALLBACK_CATEGORIES } from '../../core/services/catalog.fallback.data';
+import { CustomCatalogService } from '../../core/services/custom-catalog.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
 import { ThemeService } from '../../core/services/theme.service';
 
@@ -44,13 +45,22 @@ import { ThemeService } from '../../core/services/theme.service';
           </button>
         </div>
 
-        <!-- TOP CENTER: DISCREET SMALL THEDOCOO LOGO -->
+        <!-- TOP CENTER: DISCREET SMALL THEDOCOO LOGO (DUAL CSS-TOGGLED FOR ZERO-FLICKER THEME SWITCH) -->
         <div class="yeezy-nav__center">
           <a routerLink="/" class="yeezy-brand" (click)="onLogoClick($event)" aria-label="Thedocoo">
             <img
-              [src]="theme.isLight() ? '/assets/brand/doco-logo-dark.png' : '/assets/brand/doco-logo-light.png'"
+              src="/assets/brand/doco-logo-light.png"
               alt="Thedocoo"
-              class="yeezy-logo"
+              class="yeezy-logo yeezy-logo--for-dark"
+              decoding="sync"
+              draggable="false"
+            />
+            <img
+              src="/assets/brand/doco-logo-dark.png"
+              alt="Thedocoo"
+              class="yeezy-logo yeezy-logo--for-light"
+              decoding="sync"
+              draggable="false"
             />
           </a>
         </div>
@@ -121,7 +131,7 @@ import { ThemeService } from '../../core/services/theme.service';
                 >
                   TODAS
                 </button>
-                @for (cat of categories; track cat.id) {
+                @for (cat of categories(); track cat.slug) {
                   <button
                     type="button"
                     class="filter-pill"
@@ -146,7 +156,7 @@ import { ThemeService } from '../../core/services/theme.service';
                 >
                   TODAS
                 </button>
-                @for (br of brands; track br.id) {
+                @for (br of brands(); track br.slug) {
                   <button
                     type="button"
                     class="filter-pill"
@@ -184,7 +194,6 @@ import { ThemeService } from '../../core/services/theme.service';
       width: 100%;
       max-width: 100vw;
       box-sizing: border-box;
-      transition: background 0.15s ease;
     }
 
     .yeezy-nav__inner {
@@ -247,7 +256,7 @@ import { ThemeService } from '../../core/services/theme.service';
       padding: 0;
       margin-left: 0.2rem;
       flex-shrink: 0;
-      transition: color 0.15s ease, opacity 0.15s ease;
+      transition: opacity 0.15s ease;
     }
 
     .yeezy-filter-icon-btn:hover,
@@ -263,24 +272,43 @@ import { ThemeService } from '../../core/services/theme.service';
     }
 
     .yeezy-brand {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      display: inline-grid;
+      place-items: center;
       text-decoration: none;
       cursor: pointer;
     }
 
     .yeezy-logo {
+      grid-area: 1 / 1;
       height: 18px;
       min-height: 18px;
       width: auto;
       object-fit: contain;
       display: block;
       flex-shrink: 0;
-      transition: opacity 0.15s ease;
     }
 
-    .yeezy-logo:hover {
+    .yeezy-logo--for-dark {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .yeezy-logo--for-light {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    :host-context([data-theme='light']) .yeezy-logo--for-dark {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    :host-context([data-theme='light']) .yeezy-logo--for-light {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .yeezy-brand:hover {
       opacity: 0.8;
     }
 
@@ -485,10 +513,34 @@ export class DocoNavbarComponent {
   readonly theme = inject(ThemeService);
   readonly cart = inject(CartService);
   readonly auth = inject(AuthService);
+  private readonly customCatalog = inject(CustomCatalogService);
   private readonly soundFx = inject(SoundFxService);
 
-  readonly categories = FALLBACK_CATEGORIES;
-  readonly brands = FALLBACK_BRANDS;
+  readonly categories = computed(() => {
+    const map = new Map<string, { name: string; slug: string }>();
+    for (const c of FALLBACK_CATEGORIES) {
+      map.set(c.slug, { name: c.name, slug: c.slug });
+    }
+    for (const p of this.customCatalog.allEffectiveProducts()) {
+      if (p.category?.slug && !map.has(p.category.slug)) {
+        map.set(p.category.slug, { name: p.category.name, slug: p.category.slug });
+      }
+    }
+    return Array.from(map.values());
+  });
+
+  readonly brands = computed(() => {
+    const map = new Map<string, { name: string; slug: string }>();
+    for (const b of FALLBACK_BRANDS) {
+      map.set(b.slug, { name: b.name, slug: b.slug });
+    }
+    for (const p of this.customCatalog.allEffectiveProducts()) {
+      if (p.brand?.slug && !map.has(p.brand.slug)) {
+        map.set(p.brand.slug, { name: p.brand.name, slug: p.brand.slug });
+      }
+    }
+    return Array.from(map.values());
+  });
 
   toggleZoom(): void {
     this.soundFx.playClick();
