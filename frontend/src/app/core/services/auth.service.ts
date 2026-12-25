@@ -39,12 +39,14 @@ export class AuthService {
 
   private readonly sessionSignal = signal<StoredSession | null>(this.loadSession());
   private refreshInFlight$: Observable<string | null> | null = null;
+  readonly needsReconnect = signal<boolean>(false);
 
   readonly session = this.sessionSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.sessionSignal() !== null);
   readonly isAdmin = computed(() => this.sessionSignal()?.role === 'ROLE_ADMIN');
   readonly token = computed(() => this.sessionSignal()?.accessToken ?? null);
   readonly isServerAuthenticated = computed(() => {
+    if (this.needsReconnect()) return false;
     const t = this.sessionSignal()?.accessToken;
     return !!t && t.split('.').length === 3;
   });
@@ -96,6 +98,7 @@ export class AuthService {
         }),
         tap((stored) => {
           this.clearFailures();
+          this.needsReconnect.set(false);
           this.persistSession(stored);
         }),
         catchError(() => {
@@ -166,8 +169,16 @@ export class AuthService {
             expiresInMs: (res.expires_in || 3600) * 1000,
             expiresAt: Date.now() + (res.expires_in || 3600) * 1000
           };
+          this.needsReconnect.set(false);
           this.persistSession(stored);
           return stored.accessToken;
+        }),
+        catchError((err: unknown) => {
+          const status = (err as { status?: number })?.status;
+          if (status === 400 || status === 401 || status === 403) {
+            this.needsReconnect.set(true);
+          }
+          return throwError(() => err);
         }),
         finalize(() => {
           this.refreshInFlight$ = null;
@@ -180,6 +191,7 @@ export class AuthService {
 
   logout(): void {
     this.refreshInFlight$ = null;
+    this.needsReconnect.set(false);
     this.sessionSignal.set(null);
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
@@ -250,7 +262,13 @@ export class AuthService {
     try {
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
     } catch {
-      // Ignore storage failures
+      // Free legacy heavy image cache if localStorage was full, then retry saving auth session
+      try {
+        localStorage.removeItem('thedocoo_custom_products_v1');
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+      } catch {
+        // Ignore storage restrictions
+      }
     }
   }
 

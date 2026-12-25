@@ -25,12 +25,18 @@ import { DocoSectionHeaderComponent } from '../../shared/components/doco-section
 
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/jpeg',
+  'image/jpg',
   'image/png',
   'image/webp',
+  'image/avif',
   'image/heic',
-  'image/heif'
+  'image/heif',
+  'image/gif',
+  'image/bmp'
 ]);
+const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp|avif|heic|heif|gif|bmp)$/i;
 const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio photos
+const MAX_PHOTOS_PER_ITEM = 6;
 
 @Component({
   selector: 'doco-admin-page',
@@ -79,23 +85,23 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
         </div>
       </div>
 
-      <form class="admin-card" (ngSubmit)="createPiece()">
-        <h2 class="section-sub font-mono">+ AGREGAR NUEVA PRENDA</h2>
+      <form class="admin-card" (ngSubmit)="createPiece()" novalidate>
+        <h2 class="section-sub font-mono">+ AGREGAR NUEVA PRENDA O MERCH</h2>
 
         <div class="grid-2">
           <label class="font-mono">
-            <span>SKU ÚNICO (EJ. TS-031, S-009, SH-011)</span>
-            <input type="text" [(ngModel)]="sku" name="sku" placeholder="TS-031" maxlength="24" required />
+            <span>SKU ÚNICO (EJ. TS-036, MERCH-01, S-009)</span>
+            <input type="text" [(ngModel)]="sku" name="sku" placeholder="MERCH-01" maxlength="24" />
           </label>
           <label class="font-mono">
             <span>TÍTULO DE LA PIEZA</span>
-            <input type="text" [(ngModel)]="title" name="title" placeholder="Playera Vintage..." maxlength="150" required />
+            <input type="text" [(ngModel)]="title" name="title" placeholder="Playera Merch Thedocoo..." maxlength="150" />
           </label>
         </div>
 
         <label class="font-mono">
-          <span>DESCRIPCIÓN</span>
-          <textarea [(ngModel)]="description" name="description" rows="2" placeholder="Detalles de la prenda, estado, gráficos..." maxlength="500" required></textarea>
+          <span>DESCRIPCIÓN (OPCIONAL)</span>
+          <textarea [(ngModel)]="description" name="description" rows="2" placeholder="Detalles de la prenda o merch, estado, gráficos..." maxlength="500"></textarea>
         </label>
 
         <div class="grid-3">
@@ -283,7 +289,14 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
         </div>
 
         @if (feedback()) {
-          <p class="feedback font-mono" [class.feedback--error]="feedbackIsError()">{{ feedback() }}</p>
+          <div class="feedback-row">
+            <p class="feedback font-mono" [class.feedback--error]="feedbackIsError()">{{ feedback() }}</p>
+            @if (feedbackIsError() && !auth.isServerAuthenticated()) {
+              <button type="button" class="mini-btn" (click)="reconnectAdmin()">
+                RECONECTAR SESIÓN →
+              </button>
+            }
+          </div>
         }
 
         <button type="submit" class="save-btn font-mono" [disabled]="saving()">
@@ -655,6 +668,15 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio pho
       cursor: pointer;
     }
     .url-fallback { margin-bottom: 0; }
+    .feedback-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .feedback-row .feedback { margin-bottom: 0; }
     .feedback { color: var(--accent-emerald); font-size: 0.78rem; margin-bottom: 1rem; }
     .feedback--error { color: #ef4444; font-weight: 600; }
     .save-btn {
@@ -884,34 +906,70 @@ export class AdminPageComponent implements OnInit {
     const files = Array.from(input.files || []);
     if (!files.length) return;
 
+    const currentCount = this.uploadedImages().length;
+    const remainingSlots = Math.max(0, MAX_PHOTOS_PER_ITEM - currentCount);
+    if (remainingSlots === 0) {
+      this.feedbackIsError.set(true);
+      this.feedback.set(`Máximo ${MAX_PHOTOS_PER_ITEM} fotos por prenda. Quita alguna con [X] antes de agregar más.`);
+      input.value = '';
+      return;
+    }
+
+    const toProcess = files.slice(0, remainingSlots);
     this.feedbackIsError.set(false);
-    this.feedback.set(`Optimizando ${files.length} foto(s)...`);
+    this.feedback.set(`Optimizando ${toProcess.length} foto(s)...`);
 
     const compressed: string[] = [];
-    for (const file of files) {
-      if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
-        this.feedbackIsError.set(true);
-        this.feedback.set(`Archivo rechazado (${file.name}): solo se permiten imágenes JPG, PNG, WEBP o HEIC.`);
+    const failedReasons: string[] = [];
+
+    for (const file of toProcess) {
+      const mime = (file.type || '').toLowerCase();
+      const validType = mime ? ALLOWED_IMAGE_TYPES.has(mime) : ALLOWED_IMAGE_EXT.test(file.name);
+      if (!validType) {
+        failedReasons.push(`${file.name}: formato no soportado (usa JPG, PNG, WEBP o AVIF).`);
         continue;
       }
       if (file.size > MAX_IMAGE_BYTES) {
-        this.feedbackIsError.set(true);
-        this.feedback.set(`Archivo demasiado pesado (${file.name}): máximo 30 MB.`);
+        failedReasons.push(`${file.name}: supera el máximo de 30 MB.`);
         continue;
       }
       const dataUrl = await this.compressImage(file);
-      if (dataUrl) compressed.push(dataUrl);
+      if (dataUrl) {
+        compressed.push(dataUrl);
+      } else {
+        const isHeic = mime.includes('heic') || mime.includes('heif') || /\.hei[cf]$/i.test(file.name);
+        failedReasons.push(
+          isHeic
+            ? `${file.name}: este navegador no puede leer HEIC. Guárdala como JPG o PNG e intenta de nuevo.`
+            : `${file.name}: no se pudo procesar la imagen. Intenta guardarla como JPG o PNG.`
+        );
+      }
     }
+
     if (compressed.length > 0) {
       this.uploadedImages.update((prev) => [...prev, ...compressed]);
       const totalKb = Math.round(
         this.uploadedImages().reduce((sum, u) => sum + u.length, 0) / 1024
       );
-      this.feedbackIsError.set(false);
-      this.feedback.set(
-        `${compressed.length} foto(s) ajustadas al mismo tamaño del catálogo (${totalKb} KB total) y listas para publicar.`
-      );
+      if (failedReasons.length > 0) {
+        this.feedbackIsError.set(true);
+        this.feedback.set(
+          `${compressed.length} foto(s) listas (${totalKb} KB), pero falló: ${failedReasons.join(' ')}`
+        );
+      } else {
+        this.feedbackIsError.set(false);
+        this.feedback.set(
+          `${compressed.length} foto(s) optimizadas y listas (${totalKb} KB total) para publicar.`
+        );
+      }
+    } else if (failedReasons.length > 0) {
+      this.feedbackIsError.set(true);
+      this.feedback.set(`No se pudo cargar la foto: ${failedReasons.join(' ')}`);
+    } else {
+      this.feedbackIsError.set(true);
+      this.feedback.set('No se pudo procesar ninguna imagen seleccionada.');
     }
+
     input.value = '';
   }
 
@@ -1026,13 +1084,21 @@ export class AdminPageComponent implements OnInit {
   protected createPiece(): void {
     if (!this.auth.isAdmin() || this.saving()) return;
 
-    const sanitize = (s: string) => s.replace(/[<>]/g, '').trim();
-    const cleanSku = sanitize(this.sku).toUpperCase();
+    const sanitize = (s: string) => (s || '').replace(/[<>]/g, '').trim();
+    const cleanSku = sanitize(this.sku)
+      .toUpperCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^A-Z0-9_-]/g, '');
     const cleanTitle = sanitize(this.title);
 
-    if (!cleanSku || !cleanTitle) {
+    if (!cleanSku) {
       this.feedbackIsError.set(true);
-      this.feedback.set('Completa el código SKU y el nombre de la prenda antes de publicar.');
+      this.feedback.set('Escribe un código SKU único (ej. MERCH-01 o TS-036) antes de publicar.');
+      return;
+    }
+    if (!cleanTitle) {
+      this.feedbackIsError.set(true);
+      this.feedback.set('Escribe el título de la prenda o merch antes de publicar.');
       return;
     }
 
@@ -1163,137 +1229,181 @@ export class AdminPageComponent implements OnInit {
   }
 
   /**
-   * Normalizes every admin-uploaded photo (PC, Android, Safari MacBook, iPhone) onto
-   * an 800x800 transparent square canvas with 74% garment fill after trimming excess
-   * transparent margins (matching archive cutouts 1:1), compressed to ~50-160 KB using
-   * native WebP (Chrome/Firefox/Edge/Android) or quantized PNG-8 with full alpha via
-   * upng-js (Safari/iOS) so uploads to Supabase finish in <1s and never fail.
+   * Normalizes every admin-uploaded photo (PC, Android, Safari MacBook, iPhone) using
+   * memory-safe ObjectURL decoding:
+   * - Opaque photos (merch mockups, studio JPGs, solid backgrounds): resized cleanly to
+   *   max 800px and encoded as crisp JPEG (~40-85 KB) on ALL browsers including Safari.
+   * - Transparent cutouts: trimmed of excess margins, centered on a 760x760 transparent
+   *   square at 74% fill (exact archive scale), and encoded as native WebP (~40-85 KB)
+   *   or quantized alpha PNG-8 via upng-js (~80-150 KB on Safari/iOS).
    */
   private compressImage(file: File): Promise<string | null> {
     return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = async () => {
+      const objectUrl = URL.createObjectURL(file);
+      const cleanup = () => {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch {
+          // Ignore revoke failure
+        }
+      };
+
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const srcW = img.naturalWidth || img.width;
+          const srcH = img.naturalHeight || img.height;
+          if (!srcW || !srcH) {
+            cleanup();
+            resolve(null);
+            return;
+          }
+
+          // 1. Draw onto probe canvas (max 840px) to inspect alpha & trim empty margins
+          const probeScale = Math.min(1, 840 / Math.max(srcW, srcH));
+          const probeW = Math.max(1, Math.round(srcW * probeScale));
+          const probeH = Math.max(1, Math.round(srcH * probeScale));
+          const probeCanvas = document.createElement('canvas');
+          probeCanvas.width = probeW;
+          probeCanvas.height = probeH;
+          const probeCtx = probeCanvas.getContext('2d');
+          if (!probeCtx) {
+            cleanup();
+            resolve(null);
+            return;
+          }
+          probeCtx.imageSmoothingEnabled = true;
+          probeCtx.imageSmoothingQuality = 'high';
+          probeCtx.drawImage(img, 0, 0, probeW, probeH);
+          cleanup();
+
+          let minX = 0;
+          let minY = 0;
+          let maxX = probeW - 1;
+          let maxY = probeH - 1;
+          let hasTransparency = false;
+
           try {
-            const srcW = img.naturalWidth || img.width;
-            const srcH = img.naturalHeight || img.height;
-
-            // 1. Draw onto probe canvas (max 900px) to trim empty transparent margins
-            const probeScale = Math.min(1, 900 / Math.max(srcW, srcH));
-            const probeW = Math.max(1, Math.round(srcW * probeScale));
-            const probeH = Math.max(1, Math.round(srcH * probeScale));
-            const probeCanvas = document.createElement('canvas');
-            probeCanvas.width = probeW;
-            probeCanvas.height = probeH;
-            const probeCtx = probeCanvas.getContext('2d');
-            if (!probeCtx) {
-              resolve(null);
-              return;
-            }
-            probeCtx.imageSmoothingEnabled = true;
-            probeCtx.imageSmoothingQuality = 'high';
-            probeCtx.drawImage(img, 0, 0, probeW, probeH);
-
-            let minX = 0;
-            let minY = 0;
-            let maxX = probeW - 1;
-            let maxY = probeH - 1;
-            let hasTransparency = false;
-
-            try {
-              const imgData = probeCtx.getImageData(0, 0, probeW, probeH).data;
-              let foundMinX = probeW;
-              let foundMinY = probeH;
-              let foundMaxX = 0;
-              let foundMaxY = 0;
-              for (let y = 0; y < probeH; y += 2) {
-                for (let x = 0; x < probeW; x += 2) {
-                  const alpha = imgData[(y * probeW + x) * 4 + 3];
-                  if (alpha < 245) hasTransparency = true;
-                  if (alpha > 16) {
-                    if (x < foundMinX) foundMinX = x;
-                    if (x > foundMaxX) foundMaxX = x;
-                    if (y < foundMinY) foundMinY = y;
-                    if (y > foundMaxY) foundMaxY = y;
-                  }
+            const imgData = probeCtx.getImageData(0, 0, probeW, probeH).data;
+            let foundMinX = probeW;
+            let foundMinY = probeH;
+            let foundMaxX = 0;
+            let foundMaxY = 0;
+            for (let y = 0; y < probeH; y += 2) {
+              for (let x = 0; x < probeW; x += 2) {
+                const alpha = imgData[(y * probeW + x) * 4 + 3];
+                if (alpha < 245) hasTransparency = true;
+                if (alpha > 16) {
+                  if (x < foundMinX) foundMinX = x;
+                  if (x > foundMaxX) foundMaxX = x;
+                  if (y < foundMinY) foundMinY = y;
+                  if (y > foundMaxY) foundMaxY = y;
                 }
               }
-              if (hasTransparency && foundMaxX > foundMinX && foundMaxY > foundMinY) {
-                minX = foundMinX;
-                minY = foundMinY;
-                maxX = foundMaxX;
-                maxY = foundMaxY;
-              }
-            } catch {
-              // Keep full bounds if getImageData fails
             }
+            if (hasTransparency && foundMaxX > foundMinX && foundMaxY > foundMinY) {
+              minX = foundMinX;
+              minY = foundMinY;
+              maxX = foundMaxX;
+              maxY = foundMaxY;
+            }
+          } catch {
+            // Keep full bounds if getImageData fails
+          }
 
-            const cropW = Math.max(1, maxX - minX + 1);
-            const cropH = Math.max(1, maxY - minY + 1);
-
-            const renderNormalized = (canvasSize: number): HTMLCanvasElement | null => {
-              const innerMax = Math.round(canvasSize * 0.74);
-              const fitScale = Math.min(innerMax / cropW, innerMax / cropH);
-              const drawW = Math.max(1, Math.round(cropW * fitScale));
-              const drawH = Math.max(1, Math.round(cropH * fitScale));
-              const offsetX = Math.round((canvasSize - drawW) / 2);
-              const offsetY = Math.round((canvasSize - drawH) / 2);
-
-              const outCanvas = document.createElement('canvas');
-              outCanvas.width = canvasSize;
-              outCanvas.height = canvasSize;
-              const outCtx = outCanvas.getContext('2d');
-              if (!outCtx) return null;
-              outCtx.imageSmoothingEnabled = true;
-              outCtx.imageSmoothingQuality = 'high';
-              outCtx.drawImage(probeCanvas, minX, minY, cropW, cropH, offsetX, offsetY, drawW, drawH);
-              return outCanvas;
-            };
-
-            const outCanvas = renderNormalized(800);
-            if (!outCanvas) {
+          // 2A. Opaque photo (merch mockup, camera JPG, solid background): fast crisp JPEG on ALL browsers (~40-85 KB)
+          if (!hasTransparency) {
+            const maxDim = 800;
+            const scale = Math.min(1, maxDim / Math.max(probeW, probeH));
+            const outW = Math.max(1, Math.round(probeW * scale));
+            const outH = Math.max(1, Math.round(probeH * scale));
+            const jpgCanvas = document.createElement('canvas');
+            jpgCanvas.width = outW;
+            jpgCanvas.height = outH;
+            const jpgCtx = jpgCanvas.getContext('2d');
+            if (!jpgCtx) {
               resolve(null);
               return;
             }
+            jpgCtx.imageSmoothingEnabled = true;
+            jpgCtx.imageSmoothingQuality = 'high';
+            jpgCtx.drawImage(probeCanvas, 0, 0, outW, outH);
 
-            // 2. Prefer native WebP (Chrome/Firefox/Edge/Android: ~40-95 KB with full alpha)
-            let webpUrl = outCanvas.toDataURL('image/webp', 0.82);
-            if (webpUrl.startsWith('data:image/webp')) {
-              if (webpUrl.length > 260_000) {
-                webpUrl = outCanvas.toDataURL('image/webp', 0.72);
-              }
-              resolve(webpUrl);
-              return;
+            let jpgUrl = jpgCanvas.toDataURL('image/jpeg', 0.82);
+            if (jpgUrl.length > 200_000) {
+              jpgUrl = jpgCanvas.toDataURL('image/jpeg', 0.72);
             }
-
-            // 3. Safari / iOS fallback: encode compact quantized PNG-8 with full alpha (~75-160 KB vs 2.5 MB raw PNG)
-            const encodedPng = await this.encodeCompactAlphaPng(outCanvas, 256);
-            if (encodedPng && encodedPng.length <= 320_000) {
-              resolve(encodedPng);
-              return;
-            }
-
-            // Safety cap for ultra-complex photos on Safari: re-encode at 640px / 192 colors
-            const smallerCanvas = renderNormalized(640);
-            if (smallerCanvas) {
-              const compactPng = await this.encodeCompactAlphaPng(smallerCanvas, 192);
-              if (compactPng) {
-                resolve(compactPng);
-                return;
-              }
-            }
-
-            resolve(encodedPng || outCanvas.toDataURL('image/png'));
-          } catch {
-            resolve(null);
+            resolve(jpgUrl);
+            return;
           }
-        };
-        img.onerror = () => resolve(null);
-        img.src = String(reader.result);
+
+          // 2B. Transparent cutout: normalize onto square transparent canvas at 74% fill (matches archive cutouts 1:1)
+          const cropW = Math.max(1, maxX - minX + 1);
+          const cropH = Math.max(1, maxY - minY + 1);
+
+          const renderNormalized = (canvasSize: number): HTMLCanvasElement | null => {
+            const innerMax = Math.round(canvasSize * 0.74);
+            const fitScale = Math.min(innerMax / cropW, innerMax / cropH);
+            const drawW = Math.max(1, Math.round(cropW * fitScale));
+            const drawH = Math.max(1, Math.round(cropH * fitScale));
+            const offsetX = Math.round((canvasSize - drawW) / 2);
+            const offsetY = Math.round((canvasSize - drawH) / 2);
+
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = canvasSize;
+            outCanvas.height = canvasSize;
+            const outCtx = outCanvas.getContext('2d');
+            if (!outCtx) return null;
+            outCtx.imageSmoothingEnabled = true;
+            outCtx.imageSmoothingQuality = 'high';
+            outCtx.drawImage(probeCanvas, minX, minY, cropW, cropH, offsetX, offsetY, drawW, drawH);
+            return outCanvas;
+          };
+
+          const outCanvas = renderNormalized(760);
+          if (!outCanvas) {
+            resolve(null);
+            return;
+          }
+
+          // Prefer native WebP (Chrome/Firefox/Edge/Android: ~35-85 KB with full alpha)
+          let webpUrl = outCanvas.toDataURL('image/webp', 0.8);
+          if (webpUrl.startsWith('data:image/webp')) {
+            if (webpUrl.length > 200_000) {
+              webpUrl = outCanvas.toDataURL('image/webp', 0.7);
+            }
+            resolve(webpUrl);
+            return;
+          }
+
+          // Safari / iOS fallback: compact quantized PNG-8 with full alpha (~80-150 KB)
+          const encodedPng = await this.encodeCompactAlphaPng(outCanvas, 192);
+          if (encodedPng && encodedPng.length <= 210_000) {
+            resolve(encodedPng);
+            return;
+          }
+
+          // Safety cap for complex cutouts on Safari: 640px / 128 colors
+          const smallerCanvas = renderNormalized(640);
+          if (smallerCanvas) {
+            const compactPng = await this.encodeCompactAlphaPng(smallerCanvas, 128);
+            if (compactPng) {
+              resolve(compactPng);
+              return;
+            }
+          }
+
+          resolve(encodedPng || outCanvas.toDataURL('image/png'));
+        } catch {
+          cleanup();
+          resolve(null);
+        }
       };
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(file);
+      img.onerror = () => {
+        cleanup();
+        resolve(null);
+      };
+      img.src = objectUrl;
     });
   }
 

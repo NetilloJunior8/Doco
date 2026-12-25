@@ -495,8 +495,12 @@ export class CustomCatalogService {
   }
 
   private describeWriteError(prefix: string, err: unknown): string {
+    if (this.auth.needsReconnect()) {
+      return `${prefix}: sesión expirada. Pulsa RECONECTAR SESIÓN e intenta de nuevo.`;
+    }
     if (err instanceof HttpErrorResponse) {
-      if (err.status === 401 || err.status === 403) {
+      if (err.status === 401 || err.status === 403 || (err.status === 400 && err.url?.includes('/auth/v1/token'))) {
+        this.auth.needsReconnect.set(true);
         return `${prefix}: sesión expirada. Pulsa RECONECTAR SESIÓN e intenta de nuevo.`;
       }
       if (err.status === 413) {
@@ -505,7 +509,13 @@ export class CustomCatalogService {
       if (err.status === 0) {
         return `${prefix}: sin conexión estable a internet. Intenta de nuevo.`;
       }
-      return `${prefix} (error ${err.status}). Intenta de nuevo.`;
+      const detail =
+        typeof err.error === 'object' && err.error && 'message' in err.error
+          ? String((err.error as { message?: string }).message || '')
+          : '';
+      return detail
+        ? `${prefix} (error ${err.status}: ${detail}).`
+        : `${prefix} (error ${err.status}). Intenta de nuevo.`;
     }
     if (err && typeof err === 'object' && (err as { name?: string }).name === 'TimeoutError') {
       return `${prefix}: la conexión tardó demasiado. Intenta de nuevo.`;
@@ -560,23 +570,18 @@ export class CustomCatalogService {
 
   private loadFromStorage(): ProductDetail[] {
     if (typeof localStorage === 'undefined') return [];
+    // Purge legacy multi-MB base64 image cache from localStorage so it NEVER exhausts
+    // the 5 MB Safari/Chrome quota and breaks auth refresh token persistence!
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as ProductDetail[]) : [];
+      localStorage.removeItem(STORAGE_KEY);
     } catch {
-      return [];
+      // Ignore storage errors
     }
+    return [];
   }
 
-  private saveToStorage(list: ProductDetail[]): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    } catch {
-      // Ignore storage quota errors
-    }
+  private saveToStorage(_list: ProductDetail[]): void {
+    // Intentionally kept in memory + live Supabase only; never bloat 5 MB localStorage quota with base64 images.
   }
 
   private loadOverrides(): Record<string, ProductOverride> {
