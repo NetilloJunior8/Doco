@@ -45,9 +45,11 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/bmp'
 ]);
 const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp|avif|heic|heif|gif|bmp)$/i;
-const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio photos
-const MAX_BG_GIF_BYTES = 1.2 * 1024 * 1024; // 1.2 MB animated GIF background limit
-const MAX_PHOTOS_PER_ITEM = 6;
+const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB input accepted; auto-compressed to ~25-120 KB
+const MAX_BG_GIF_BYTES = 900 * 1024; // 900 KB animated GIF background limit (external URLs use 0 DB bytes)
+const MAX_PHOTOS_PER_ITEM = 5; // Front + Back + up to 3 details
+const MAX_ITEM_PAYLOAD_BYTES = 550 * 1024; // 550 KB hard cap per garment in Supabase DB
+const MAX_CUSTOM_ITEMS = 250;
 
 @Component({
   selector: 'doco-admin-page',
@@ -82,6 +84,13 @@ const MAX_PHOTOS_PER_ITEM = 6;
             }
           </strong>
           <span class="sync-desc">{{ customCatalog.syncMessage() }}</span>
+          <span
+            class="quota-strip"
+            [class.is-warn]="customCatalog.customItemCount() >= 200 && customCatalog.customItemCount() < 250"
+            [class.is-full]="customCatalog.customItemCount() >= 250"
+          >
+            ARCHIVO: {{ customCatalog.customItemCount() }} / 250 PIEZAS SUBIDAS · MODO BAJO CONSUMO ACTIVO
+          </span>
         </div>
         <div class="sync-actions">
           @if (!auth.isServerAuthenticated()) {
@@ -124,7 +133,7 @@ const MAX_PHOTOS_PER_ITEM = 6;
 
             <div class="grid-2">
               <div class="custom-opt-field">
-                <span class="opt-block-label">SUBIR GIF (MÁX 1.2 MB) O IMAGEN DESDE PC / CEL</span>
+                <span class="opt-block-label">SUBIR GIF (MÁX 900 KB — O URL HTTPS SIN LÍMITE / 0 KB EN BD)</span>
                 <label class="file-picker bg-file-picker">
                   <input type="file" accept="image/gif,image/webp,image/jpeg,image/png,image/avif" (change)="onBgFileSelected($event)" />
                   <span>+ SELECCIONAR GIF O IMAGEN DE FONDO</span>
@@ -1054,6 +1063,9 @@ const MAX_PHOTOS_PER_ITEM = 6;
     .preset-mini-btn { height: 30px; padding: 0 0.45rem; background: transparent; color: var(--text-muted); border: 1px dashed var(--border-strong); font-size: 0.6rem; font-weight: 700; cursor: pointer; }
     .preset-mini-btn:hover { color: var(--text-bone); border-color: var(--text-bone); }
     .inv-size-input { width: 64px; height: 30px; padding: 0 0.35rem !important; font-size: 0.64rem !important; }
+    .quota-strip { display: inline-block; margin-top: 0.35rem; font-size: 0.62rem; letter-spacing: 0.08em; color: var(--text-muted); }
+    .quota-strip.is-warn { color: #f59e0b; font-weight: 700; }
+    .quota-strip.is-full { color: #ef4444; font-weight: 700; }
     .del-btn {
       background: transparent;
       border: none;
@@ -1295,7 +1307,7 @@ export class AdminPageComponent implements OnInit {
       if (file.size > MAX_BG_GIF_BYTES) {
         this.bgFeedbackIsError.set(true);
         this.bgFeedback.set(
-          `El GIF pesa ${(file.size / 1024 / 1024).toFixed(2)} MB (máx. 1.2 MB). Comprímelo o pega un enlace URL de GIF.`
+          `El GIF pesa ${(file.size / 1024).toFixed(0)} KB (máx. 900 KB para cuidar Supabase). Comprímelo o pega un enlace URL https:// de GIF (0 KB en BD).`
         );
         input.value = '';
         return;
@@ -1674,6 +1686,15 @@ export class AdminPageComponent implements OnInit {
       return;
     }
 
+    const existingCustomSku = this.customCatalog.customProducts().some((p) => p.sku === cleanSku);
+    if (!existingCustomSku && this.customCatalog.customItemCount() >= MAX_CUSTOM_ITEMS) {
+      this.feedbackIsError.set(true);
+      this.feedback.set(
+        `Límite seguro de base de datos alcanzado (${MAX_CUSTOM_ITEMS} piezas subidas). Elimina piezas antiguas o vendidas antes de publicar una nueva.`
+      );
+      return;
+    }
+
     const photos = [...this.uploadedImages()];
     if (photos.length === 0 && this.imageUrl.trim()) {
       const rawImgUrl = this.imageUrl.trim();
@@ -1798,6 +1819,16 @@ export class AdminPageComponent implements OnInit {
         gridThumbUrl
       };
 
+      const payloadBytes = JSON.stringify(newProduct).length;
+      if (payloadBytes > MAX_ITEM_PAYLOAD_BYTES) {
+        this.saving.set(false);
+        this.feedbackIsError.set(true);
+        this.feedback.set(
+          `Esta publicación pesa ${Math.round(payloadBytes / 1024)} KB (máx. ${Math.round(MAX_ITEM_PAYLOAD_BYTES / 1024)} KB para cuidar la velocidad y Supabase). Quita 1 foto e intenta de nuevo.`
+        );
+        return;
+      }
+
       this.customCatalog.addProduct(newProduct, (synced, msg) => {
         this.saving.set(false);
         this.feedbackIsError.set(!synced);
@@ -1893,7 +1924,7 @@ export class AdminPageComponent implements OnInit {
       const img = new Image();
       img.onload = async () => {
         try {
-          const size = 420;
+          const size = 380;
           const scale = Math.min(1, size / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
           const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
           const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
@@ -1910,15 +1941,29 @@ export class AdminPageComponent implements OnInit {
           ctx.drawImage(img, 0, 0, w, h);
 
           if (srcUrl.startsWith('data:image/jpeg')) {
-            resolve(canvas.toDataURL('image/jpeg', 0.78));
+            resolve(canvas.toDataURL('image/jpeg', 0.74));
             return;
           }
-          const webp = canvas.toDataURL('image/webp', 0.78);
+          const webp = canvas.toDataURL('image/webp', 0.76);
           if (webp.startsWith('data:image/webp')) {
             resolve(webp);
             return;
           }
-          const compactPng = await this.encodeCompactAlphaPng(canvas, 128);
+          // Safari / iOS: compact 360px 96-color PNG-8 thumbnail (~14-24 KB)
+          const smallCanvas = document.createElement('canvas');
+          const sScale = Math.min(1, 360 / Math.max(w, h));
+          smallCanvas.width = Math.max(1, Math.round(w * sScale));
+          smallCanvas.height = Math.max(1, Math.round(h * sScale));
+          const sCtx = smallCanvas.getContext('2d');
+          if (sCtx) {
+            sCtx.imageSmoothingEnabled = true;
+            sCtx.imageSmoothingQuality = 'high';
+            sCtx.drawImage(canvas, 0, 0, smallCanvas.width, smallCanvas.height);
+            const compactPng = await this.encodeCompactAlphaPng(smallCanvas, 96);
+            resolve(compactPng || null);
+            return;
+          }
+          const compactPng = await this.encodeCompactAlphaPng(canvas, 96);
           resolve(compactPng || null);
         } catch {
           resolve(null);
@@ -2003,9 +2048,10 @@ export class AdminPageComponent implements OnInit {
             // Keep full bounds if getImageData fails
           }
 
-          // 2A. Opaque photo (merch mockup, camera JPG, solid background): fast crisp JPEG on ALL browsers (~40-85 KB)
+          // 2A. Opaque photo: adaptive JPEG stepping 0.80 -> 0.72 -> 0.64 to hit tight byte budget
           if (!hasTransparency) {
-            const maxDim = 800;
+            const maxDim = isDetailSlot ? 640 : 720;
+            const maxChars = isDetailSlot ? 95_000 * 1.35 : 120_000 * 1.35;
             const scale = Math.min(1, maxDim / Math.max(probeW, probeH));
             const outW = Math.max(1, Math.round(probeW * scale));
             const outH = Math.max(1, Math.round(probeH * scale));
@@ -2021,9 +2067,10 @@ export class AdminPageComponent implements OnInit {
             jpgCtx.imageSmoothingQuality = 'high';
             jpgCtx.drawImage(probeCanvas, 0, 0, outW, outH);
 
-            let jpgUrl = jpgCanvas.toDataURL('image/jpeg', 0.82);
-            if (jpgUrl.length > 200_000) {
-              jpgUrl = jpgCanvas.toDataURL('image/jpeg', 0.72);
+            let jpgUrl = jpgCanvas.toDataURL('image/jpeg', 0.8);
+            for (const q of [0.72, 0.64]) {
+              if (jpgUrl.length <= maxChars) break;
+              jpgUrl = jpgCanvas.toDataURL('image/jpeg', q);
             }
             resolve(jpgUrl);
             return;
@@ -2052,35 +2099,41 @@ export class AdminPageComponent implements OnInit {
             return outCanvas;
           };
 
-          const targetCanvasSize = isDetailSlot ? 640 : 760;
+          const targetCanvasSize = isDetailSlot ? 640 : 720;
           const outCanvas = renderNormalized(targetCanvasSize);
           if (!outCanvas) {
             resolve(null);
             return;
           }
 
-          // Prefer native WebP (Chrome/Firefox/Edge/Android: ~35-85 KB with full alpha)
+          // Adaptive native WebP (Chrome/Firefox/Edge/Android: sharp & ~25-95 KB)
+          const maxWebpChars = isDetailSlot ? 95_000 * 1.35 : 125_000 * 1.35;
           let webpUrl = outCanvas.toDataURL('image/webp', 0.8);
           if (webpUrl.startsWith('data:image/webp')) {
-            if (webpUrl.length > 200_000) {
-              webpUrl = outCanvas.toDataURL('image/webp', 0.7);
+            for (const q of [0.72, 0.64]) {
+              if (webpUrl.length <= maxWebpChars) break;
+              webpUrl = outCanvas.toDataURL('image/webp', q);
             }
             resolve(webpUrl);
             return;
           }
 
-          // Safari / iOS fallback: lighter detail shots (640px/128 colors) and crisp front shots
-          const safariColors = isDetailSlot ? 128 : 192;
-          const encodedPng = await this.encodeCompactAlphaPng(outCanvas, safariColors);
-          if (encodedPng && encodedPng.length <= 210_000) {
+          // Adaptive Safari / iOS fallback via quantized PNG-8 with full alpha
+          const primarySize = isDetailSlot ? 580 : 680;
+          const primaryColors = isDetailSlot ? 128 : 160;
+          const primaryLimit = isDetailSlot ? 135_000 : 165_000;
+          const primaryCanvas = renderNormalized(primarySize);
+          const encodedPng = primaryCanvas ? await this.encodeCompactAlphaPng(primaryCanvas, primaryColors) : null;
+          if (encodedPng && encodedPng.length <= primaryLimit) {
             resolve(encodedPng);
             return;
           }
 
-          // Safety cap for complex cutouts on Safari: 640px / 128 colors
-          const smallerCanvas = renderNormalized(640);
+          const stepDownSize = isDetailSlot ? 520 : 580;
+          const stepDownColors = isDetailSlot ? 96 : 128;
+          const smallerCanvas = renderNormalized(stepDownSize);
           if (smallerCanvas) {
-            const compactPng = await this.encodeCompactAlphaPng(smallerCanvas, 128);
+            const compactPng = await this.encodeCompactAlphaPng(smallerCanvas, stepDownColors);
             if (compactPng) {
               resolve(compactPng);
               return;

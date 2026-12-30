@@ -96,7 +96,10 @@ interface SupabaseSummaryRow {
   frontImg?: string | null;
 }
 
-const IDB_SUMMARIES_KEY = 'custom_summaries_v1';
+const IDB_SUMMARIES_KEY = 'custom_summaries_v2';
+const MAX_FULL_DETAIL_CACHE = 30;
+const MAX_CUSTOM_ITEMS = 250;
+const IDLE_PAUSE_MS = 8 * 60 * 1000;
 const PROJECTION_FIELDS =
   'sku,hidden,updated_at,' +
   'id:custom_product_json->>id,' +
@@ -113,8 +116,13 @@ const PROJECTION_FIELDS =
   'catSlug:custom_product_json->category->>slug,' +
   'brandName:custom_product_json->brand->>name,' +
   'brandSlug:custom_product_json->brand->>slug,' +
-  'gridThumbUrl:custom_product_json->>gridThumbUrl,' +
-  'frontImg:custom_product_json->images->0->>imageUrl';
+  'gridThumbUrl:custom_product_json->>gridThumbUrl';
+
+interface IdbSummariesCache {
+  items: ProductDetail[];
+  timestamps: Record<string, string>;
+  optionsUpdatedAt: string;
+}
 
 /**
  * Real-time catalog synchronization backed directly by Supabase PostgreSQL + RLS.
@@ -149,10 +157,16 @@ export class CustomCatalogService {
     return combined.map((p) => this.applyOverride(p, map[p.sku]));
   });
 
+  readonly customItemCount = computed(() => this.customProducts().length);
+  readonly maxCustomItems = MAX_CUSTOM_ITEMS;
+
   private lastMetaSignature = '';
   private lastCustomTriggerSignature = '';
   private hasLoadedCustomPayloads = false;
   private pendingWrites = 0;
+  private lastActivityAt = Date.now();
+  private knownCustomTimestamps: Record<string, string> = {};
+  private knownOptionsUpdatedAt = '';
   private readonly fullDetailCache = new Map<string, ProductDetail>();
 
   constructor() {
@@ -161,20 +175,37 @@ export class CustomCatalogService {
       this.theme.applySiteBackgroundConfig(initialOpts.siteBackground);
     }
     this.hydrateFromIdb();
-    this.syncFromServer(true);
+    this.syncFromServer(false);
     this.setupLiveSyncListeners();
   }
 
   private hydrateFromIdb(): void {
-    void idbGet<ProductDetail[]>(IDB_SUMMARIES_KEY).then((cached) => {
-      if (Array.isArray(cached) && cached.length > 0 && !this.hasLoadedCustomPayloads && this.customProducts().length === 0) {
-        this.customProducts.set(cached);
+    void idbGet<IdbSummariesCache>(IDB_SUMMARIES_KEY).then((cached) => {
+      if (cached && Array.isArray(cached.items) && cached.items.length > 0 && !this.hasLoadedCustomPayloads && this.customProducts().length === 0) {
+        this.customProducts.set(cached.items);
+        this.knownCustomTimestamps = cached.timestamps || {};
+        this.knownOptionsUpdatedAt = cached.optionsUpdatedAt || '';
       }
     });
   }
 
   private persistSummariesIdb(list: ProductDetail[]): void {
-    void idbSet(IDB_SUMMARIES_KEY, list);
+    const payload: IdbSummariesCache = {
+      items: list,
+      timestamps: { ...this.knownCustomTimestamps },
+      optionsUpdatedAt: this.knownOptionsUpdatedAt
+    };
+    void idbSet(IDB_SUMMARIES_KEY, payload);
+  }
+
+  private cacheFullDetail(sku: string, detail: ProductDetail): void {
+    if (this.fullDetailCache.has(sku)) {
+      this.fullDetailCache.delete(sku);
+    } else if (this.fullDetailCache.size >= MAX_FULL_DETAIL_CACHE) {
+      const oldestKey = this.fullDetailCache.keys().next().value;
+      if (oldestKey) this.fullDetailCache.delete(oldestKey);
+    }
+    this.fullDetailCache.set(sku, detail);
   }
 
   syncFromServer(forceFullCustom = false): void {
@@ -183,12 +214,10 @@ export class CustomCatalogService {
       return;
     }
 
-    // Fire custom payload fetch in parallel on forced/initial loads to cut startup latency in half
-    const firedParallelCustom = forceFullCustom && !this.hasLoadedCustomPayloads;
-    if (firedParallelCustom) {
-      this.fetchCustomPayloads();
-    }
+    // Remove eager double-fetch before metadata arrives so unchanged visits spend only ~1.5 KB
+    const firedParallelCustom = false;
 
+    // Run lightweight ~1.5 KB metadata poll first; fetch ONLY changed SKUs (0 KB on unchanged visits!)
     const metaUrl = `${this.tableUrl}?select=sku,stock,price_mxn,size_label,hidden,updated_at&order=updated_at.desc`;
     const headers = this.readHeaders();
 
@@ -205,13 +234,17 @@ export class CustomCatalogService {
           const serverOverrides: Record<string, ProductOverride> = {};
           const serverHidden: string[] = [];
           const customTriggerParts: string[] = [];
+          const serverCustomTimestamps: Record<string, string> = {};
+          const activeCustomOrder: string[] = [];
+          let serverOptionsUpdatedAt = '';
 
           for (const row of rows) {
             const sku = (row?.sku || '').trim();
             if (!sku) continue;
 
             if (sku === ADMIN_OPTIONS_SKU) {
-              customTriggerParts.push(`${sku}:${row.updated_at || ''}`);
+              serverOptionsUpdatedAt = row.updated_at || '';
+              customTriggerParts.push(`${sku}:${serverOptionsUpdatedAt}`);
               continue;
             }
             if (row.hidden) {
@@ -224,8 +257,11 @@ export class CustomCatalogService {
                 ...(row.size_label && row.size_label.trim() ? { sizeLabel: row.size_label.trim() } : {})
               };
             }
-            if (!FALLBACK_SKU_SET.has(sku)) {
-              customTriggerParts.push(`${sku}:${row.hidden ? 1 : 0}:${row.updated_at || ''}`);
+            if (!FALLBACK_SKU_SET.has(sku) && !row.hidden) {
+              const ts = row.updated_at || '';
+              serverCustomTimestamps[sku] = ts;
+              activeCustomOrder.push(sku);
+              customTriggerParts.push(`${sku}:${ts}`);
             }
           }
 
@@ -251,17 +287,37 @@ export class CustomCatalogService {
             this.saveHiddenSkus(serverHidden);
           }
 
-          const needsCustomFetch =
-            !firedParallelCustom &&
-            (forceFullCustom ||
-              !this.hasLoadedCustomPayloads ||
-              customTriggerSignature !== this.lastCustomTriggerSignature);
+          // Prune deleted/hidden custom items locally immediately (0 extra HTTP calls)
+          const hiddenSet = new Set(serverHidden);
+          const currentCustom = this.customProducts();
+          const prunedCustom = currentCustom.filter(
+            (p) => !hiddenSet.has(p.sku) && (!activeCustomOrder.length || p.sku in serverCustomTimestamps)
+          );
+          if (prunedCustom.length !== currentCustom.length) {
+            this.customProducts.set(prunedCustom);
+          }
 
-          if (needsCustomFetch) {
-            this.lastCustomTriggerSignature = customTriggerSignature;
-            this.fetchCustomPayloads();
-          } else if (firedParallelCustom) {
-            this.lastCustomTriggerSignature = customTriggerSignature;
+          const optsChanged =
+            forceFullCustom ||
+            !this.knownOptionsUpdatedAt ||
+            serverOptionsUpdatedAt !== this.knownOptionsUpdatedAt;
+          if (optsChanged) {
+            this.fetchAdminOptions(serverOptionsUpdatedAt);
+          }
+
+          const changedSkus = activeCustomOrder.filter(
+            (sku) => forceFullCustom || this.knownCustomTimestamps[sku] !== serverCustomTimestamps[sku]
+          );
+
+          this.lastCustomTriggerSignature = customTriggerSignature;
+
+          if (changedSkus.length > 0) {
+            this.fetchCustomDelta(changedSkus, activeCustomOrder, serverCustomTimestamps);
+          } else {
+            this.hasLoadedCustomPayloads = true;
+            // Remove stale timestamp keys for deleted items
+            this.knownCustomTimestamps = serverCustomTimestamps;
+            this.persistSummariesIdb(prunedCustom);
           }
         },
         error: () => {
@@ -273,13 +329,10 @@ export class CustomCatalogService {
       });
   }
 
-  private fetchCustomPayloads(): void {
-    const headers = this.readHeaders();
-
-    // Query A: Tiny ~1 KB admin options & site background config
+  private fetchAdminOptions(nextUpdatedAt: string): void {
     const optsUrl = `${this.tableUrl}?sku=eq.${ADMIN_OPTIONS_SKU}&select=custom_product_json&limit=1`;
     this.http
-      .get<{ custom_product_json: unknown }[]>(optsUrl, { headers })
+      .get<{ custom_product_json: unknown }[]>(optsUrl, { headers: this.readHeaders() })
       .pipe(timeout(12000), retry({ count: 1, delay: 800 }))
       .subscribe({
         next: (rows) => {
@@ -288,6 +341,8 @@ export class CustomCatalogService {
             const serverOptions = this.normalizeOptions(raw as Partial<AdminCatalogOptions>);
             this.adminOptions.set(serverOptions);
             this.saveAdminOptionsLocal(serverOptions);
+            this.knownOptionsUpdatedAt = nextUpdatedAt || new Date().toISOString();
+            this.persistSummariesIdb(this.customProducts());
             if (serverOptions.siteBackground) {
               this.theme.applySiteBackgroundConfig(serverOptions.siteBackground);
             }
@@ -297,62 +352,99 @@ export class CustomCatalogService {
           // Keep cached options
         }
       });
+  }
 
-    // Query B: Fast batch 1 (12 newest custom items, lightweight JSONB projection only!)
-    const baseFilter = `hidden=eq.false&custom_product_json=not.is.null&sku=neq.${ADMIN_OPTIONS_SKU}&order=updated_at.desc`;
-    const batch1Url = `${this.tableUrl}?select=${PROJECTION_FIELDS}&${baseFilter}&limit=12`;
-
-    this.http
-      .get<SupabaseSummaryRow[]>(batch1Url, { headers })
-      .pipe(timeout(20000), retry({ count: 1, delay: 1000 }))
-      .subscribe({
-        next: (rows1) => {
-          if (!Array.isArray(rows1) || this.pendingWrites > 0) return;
-          const mapped1 = rows1
-            .map((r) => this.mapSummaryRow(r))
-            .filter((p): p is ProductDetail => !!p);
-
-          this.hasLoadedCustomPayloads = true;
-          const existingRest = this.customProducts().filter(
-            (p) => !mapped1.some((m) => m.sku === p.sku)
-          );
-          const merged1 = [...mapped1, ...existingRest];
-          this.customProducts.set(merged1);
-          this.persistSummariesIdb(merged1);
-
-          // Query C: Background batch 2 (remaining custom items if there are more than 12)
-          if (rows1.length >= 12) {
-            const batch2Url = `${this.tableUrl}?select=${PROJECTION_FIELDS}&${baseFilter}&offset=12&limit=100`;
-            this.http
-              .get<SupabaseSummaryRow[]>(batch2Url, { headers })
-              .pipe(timeout(25000))
-              .subscribe({
-                next: (rows2) => {
-                  if (!Array.isArray(rows2) || this.pendingWrites > 0) return;
-                  const mapped2 = rows2
-                    .map((r) => this.mapSummaryRow(r))
-                    .filter((p): p is ProductDetail => !!p);
-                  const allMap = new Map<string, ProductDetail>();
-                  for (const item of mapped1) allMap.set(item.sku, item);
-                  for (const item of mapped2) {
-                    if (!allMap.has(item.sku)) allMap.set(item.sku, item);
-                  }
-                  const finalAll = Array.from(allMap.values());
-                  this.customProducts.set(finalAll);
-                  this.persistSummariesIdb(finalAll);
-                },
-                error: () => {
-                  // Keep batch 1 + cached items
-                }
-              });
-          } else {
-            this.customProducts.set(mapped1);
-            this.persistSummariesIdb(mapped1);
-          }
-        },
-        error: () => {
-          // Keep IndexedDB cached items if network transiently drops
+  private fetchCustomDelta(
+    changedSkus: string[],
+    activeOrder: string[],
+    serverTimestamps: Record<string, string>
+  ): void {
+    const headers = this.readHeaders();
+    const applyRows = (rows: SupabaseSummaryRow[]) => {
+      if (!Array.isArray(rows) || this.pendingWrites > 0) return;
+      const bySku = new Map<string, ProductDetail>();
+      for (const existing of this.customProducts()) {
+        bySku.set(existing.sku, existing);
+      }
+      const missingThumbSkus: string[] = [];
+      for (const r of rows) {
+        const mapped = this.mapSummaryRow(r);
+        if (!mapped) continue;
+        bySku.set(mapped.sku, mapped);
+        this.knownCustomTimestamps[mapped.sku] = serverTimestamps[mapped.sku] || r.updated_at || '';
+        if (!mapped.gridThumbUrl) {
+          missingThumbSkus.push(mapped.sku);
         }
+      }
+      const ordered: ProductDetail[] = [];
+      for (const sku of activeOrder) {
+        const item = bySku.get(sku);
+        if (item) ordered.push(item);
+      }
+      this.hasLoadedCustomPayloads = true;
+      this.customProducts.set(ordered);
+      this.persistSummariesIdb(ordered);
+
+      if (missingThumbSkus.length > 0) {
+        this.fetchMissingFrontImages(missingThumbSkus);
+      }
+    };
+
+    const fetchChunk = (skus: string[]) => {
+      const encoded = skus.map((s) => encodeURIComponent(s)).join(',');
+      const url = `${this.tableUrl}?select=${PROJECTION_FIELDS}&sku=in.(${encoded})&hidden=eq.false`;
+      return this.http.get<SupabaseSummaryRow[]>(url, { headers }).pipe(timeout(20000), retry({ count: 1, delay: 900 }));
+    };
+
+    // First priority batch: up to 12 newest changed SKUs (~175 KB max!)
+    const batch1 = changedSkus.slice(0, 12);
+    const rest = changedSkus.slice(12);
+
+    fetchChunk(batch1).subscribe({
+      next: (rows1) => {
+        applyRows(rows1);
+        if (rest.length > 0) {
+          // Load remaining items quietly in chunks of 20
+          for (let i = 0; i < rest.length; i += 20) {
+            fetchChunk(rest.slice(i, i + 20)).subscribe({
+              next: (rowsN) => applyRows(rowsN),
+              error: () => {}
+            });
+          }
+        }
+      },
+      error: () => {
+        // Keep IndexedDB cached items on transient failure
+      }
+    });
+  }
+
+  private fetchMissingFrontImages(skus: string[]): void {
+    const encoded = skus.map((s) => encodeURIComponent(s)).join(',');
+    const url = `${this.tableUrl}?select=sku,frontImg:custom_product_json->images->0->>imageUrl&sku=in.(${encoded})`;
+    this.http
+      .get<{ sku: string; frontImg?: string | null }[]>(url, { headers: this.readHeaders() })
+      .pipe(timeout(15000))
+      .subscribe({
+        next: (rows) => {
+          if (!Array.isArray(rows) || !rows.length) return;
+          const imgMap = new Map<string, string>();
+          for (const r of rows) {
+            if (r?.sku && r.frontImg) imgMap.set(r.sku, r.frontImg);
+          }
+          if (imgMap.size === 0) return;
+          const updated = this.customProducts().map((p) => {
+            const img = imgMap.get(p.sku);
+            if (!img) return p;
+            return {
+              ...p,
+              images: [{ imageUrl: img, altText: `Frente ${p.title}`, sortOrder: 0, primaryImage: true }]
+            };
+          });
+          this.customProducts.set(updated);
+          this.persistSummariesIdb(updated);
+        },
+        error: () => {}
       });
   }
 
@@ -429,7 +521,7 @@ export class CustomCatalogService {
       map((rows) => {
         const prod = rows?.[0]?.custom_product_json;
         if (!prod || !prod.sku) return null;
-        this.fullDetailCache.set(cleanSku, prod);
+        this.cacheFullDetail(cleanSku, prod);
         return this.applyOverride(prod, this.overrides()[cleanSku]);
       }),
       catchError(() => of(null))
@@ -474,7 +566,9 @@ export class CustomCatalogService {
 
     const nextCustom = [product, ...prevCustom.filter((p) => p.sku !== product.sku)];
     const nextHidden = prevHidden.filter((s) => s !== product.sku);
-    this.fullDetailCache.set(product.sku, product);
+    const updatedAt = new Date().toISOString();
+    this.cacheFullDetail(product.sku, product);
+    this.knownCustomTimestamps[product.sku] = updatedAt;
     this.customProducts.set(nextCustom);
     this.persistSummariesIdb(nextCustom);
     if (nextHidden.length !== prevHidden.length) {
@@ -482,7 +576,6 @@ export class CustomCatalogService {
       this.saveHiddenSkus(nextHidden);
     }
 
-    const updatedAt = new Date().toISOString();
     const payload = {
       sku: product.sku,
       stock: product.stock,
@@ -748,8 +841,16 @@ export class CustomCatalogService {
   private setupLiveSyncListeners(): void {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
+    const markActive = () => {
+      this.lastActivityAt = Date.now();
+    };
+    window.addEventListener('pointerdown', markActive, { passive: true });
+    window.addEventListener('keydown', markActive, { passive: true });
+    window.addEventListener('scroll', markActive, { passive: true });
+
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
+        markActive();
         if (this.auth.isAdmin()) {
           this.auth.refreshSessionIfNeeded();
         }
@@ -757,12 +858,19 @@ export class CustomCatalogService {
       }
     });
 
-    // Lightweight ~2 KB metadata poll every 10s (images only fetch when a custom row changes)
+    // Adaptive low-egress polling: 20s in /admin, 45s on public storefront, paused after 8 min idle
+    let tick = 0;
     window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        this.syncFromServer();
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - this.lastActivityAt > IDLE_PAUSE_MS) return;
+      tick++;
+      const onAdmin = window.location.pathname.startsWith('/admin');
+      if (onAdmin) {
+        if (tick % 4 === 0) this.syncFromServer(); // 20s (4 * 5s)
+      } else {
+        if (tick % 9 === 0) this.syncFromServer(); // 45s (9 * 5s)
       }
-    }, 10000);
+    }, 5000);
   }
 
   private applyOverride(p: ProductDetail, ov?: ProductOverride): ProductDetail {
