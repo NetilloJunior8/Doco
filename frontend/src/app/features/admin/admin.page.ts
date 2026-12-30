@@ -259,11 +259,11 @@ const MAX_PHOTOS_PER_ITEM = 6;
         <div class="grid-2">
           <label class="font-mono">
             <span>{{ itemKind() === 'accessory' ? 'SKU ÚNICO (EJ. ACC-01, BLT-01, CD-01)' : 'SKU ÚNICO (EJ. TS-036, DP-01, S-009)' }}</span>
-            <input type="text" [(ngModel)]="sku" name="sku" [placeholder]="itemKind() === 'accessory' ? 'ACC-01' : 'TS-036'" maxlength="24" />
+            <input type="text" [(ngModel)]="sku" (ngModelChange)="syncDraftSizesFromMetadata()" name="sku" [placeholder]="itemKind() === 'accessory' ? 'ACC-01' : 'TS-036'" maxlength="24" />
           </label>
           <label class="font-mono">
             <span>TÍTULO DE LA PIEZA</span>
-            <input type="text" [(ngModel)]="title" name="title" [placeholder]="itemKind() === 'accessory' ? 'Cinturón Vintage...' : 'Playera / Pantalón Vintage...'" maxlength="150" />
+            <input type="text" [(ngModel)]="title" (ngModelChange)="syncDraftSizesFromMetadata()" name="title" [placeholder]="itemKind() === 'accessory' ? 'Cinturón Vintage...' : 'Playera / Pantalón Vintage...'" maxlength="150" />
           </label>
         </div>
 
@@ -292,9 +292,15 @@ const MAX_PHOTOS_PER_ITEM = 6;
           <div class="size-preset-row">
             <span class="opt-block-label">TALLAS (CLIC PARA ACTIVAR O AGOTAR · × PARA QUITAR)</span>
             <div class="size-presets">
-              <button type="button" class="preset-btn" (click)="applyNewSizePreset('clothing')">[ ROPA XS–XXL ]</button>
-              <button type="button" class="preset-btn" (click)="applyNewSizePreset('pants')">[ PANTALONES 28–40 ]</button>
-              <button type="button" class="preset-btn" (click)="applyNewSizePreset('unitalla')">[ UNITALLA ]</button>
+              @if (!isDraftPants()) {
+                <button type="button" class="preset-btn" (click)="applyNewSizePreset('clothing')">[ ROPA XS–XXL ]</button>
+              }
+              @if (isDraftPants()) {
+                <button type="button" class="preset-btn" (click)="applyNewSizePreset('pants')">[ PANTALONES 28–40 ]</button>
+              }
+              @if (itemKind() === 'accessory' || !isDraftPants()) {
+                <button type="button" class="preset-btn" (click)="applyNewSizePreset('unitalla')">[ UNITALLA ]</button>
+              }
             </div>
           </div>
           <div class="size-toggle-pills">
@@ -343,6 +349,7 @@ const MAX_PHOTOS_PER_ITEM = 6;
               <input
                 type="text"
                 [(ngModel)]="categoryName"
+                (ngModelChange)="syncDraftSizesFromMetadata()"
                 name="categoryName"
                 placeholder="Ej. Playeras, Hoodies, Gorras..."
                 maxlength="60"
@@ -360,7 +367,7 @@ const MAX_PHOTOS_PER_ITEM = 6;
             <div class="opt-chips">
               @for (opt of customCatalog.adminOptions().categories; track opt) {
                 <span class="opt-chip" [class.is-active]="categoryName === opt">
-                  <button type="button" class="opt-chip__pick" (click)="categoryName = opt">{{ opt }}</button>
+                  <button type="button" class="opt-chip__pick" (click)="categoryName = opt; syncDraftSizesFromMetadata()">{{ opt }}</button>
                   <button type="button" class="opt-chip__del" (click)="removeCustomOption('categories', opt)" title="Quitar opción">×</button>
                 </span>
               }
@@ -560,14 +567,16 @@ const MAX_PHOTOS_PER_ITEM = 6;
                         {{ sz }}
                       </button>
                     }
-                    <button
-                      type="button"
-                      class="preset-mini-btn"
-                      (click)="applyPantsSizesToItem(item, priceInput.value)"
-                      title="Cambiar esta prenda a tallas de pantalón 28–40"
-                    >
-                      28-40
-                    </button>
+                    @if (isInventoryPants(item)) {
+                      <button
+                        type="button"
+                        class="preset-mini-btn"
+                        (click)="applyPantsSizesToItem(item, priceInput.value)"
+                        title="Cambiar esta prenda a tallas de pantalón 28–40"
+                      >
+                        28-40
+                      </button>
+                    }
                     <input
                       #invCustomSize
                       type="text"
@@ -1165,6 +1174,66 @@ export class AdminPageComponent implements OnInit {
           : [...STANDARD_SIZES];
     this.newPieceAllSizes.set(list);
     this.newPieceAvailableSizes.set(list);
+  }
+
+  private normalizeMatchText(raw: string): string {
+    return (raw || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  /**
+   * Detects whether an item is pants/denim/shorts by SKU initials, category, or title.
+   * Non-pants garments and accessories never show pants waist-size (28–40) controls.
+   */
+  protected isPantsPiece(
+    sku: string,
+    title: string,
+    categoryName: string,
+    itemKind?: 'garment' | 'accessory'
+  ): boolean {
+    if (itemKind === 'accessory') return false;
+
+    const cleanSku = (sku || '').toUpperCase().trim();
+    const isPantsSku = /^(DP|PT|PN|JN|JE|CG|BG|SHP|PANT|P)[-\d]/.test(cleanSku);
+    if (isPantsSku) return true;
+
+    const isNonPantsSku = /^(TS|SD|SH|JK|JV|TT|SC|VB|ZP|ACC|BLT|GOR|CD|VN|S|B|J)[-\d]/.test(cleanSku);
+    if (isNonPantsSku) return false;
+
+    const text = `${this.normalizeMatchText(categoryName)} ${this.normalizeMatchText(title)}`;
+    const hasNonPantsWord = /\b(jacket|chamarra|playera|t-?shirt|sudadera|hoodie|crewneck|camisa|sobrecamisa|sueter|chaleco|gorra|cinturon|lentes|disco|vinilo)\b/.test(text);
+    if (hasNonPantsWord) return false;
+
+    return /\b(pantalon|pantalones|jeans?|pants?|cargo|trousers?|carpenter|joggers?|baggy|bermuda|shorts?|mezclilla|denim)\b/.test(text);
+  }
+
+  protected isDraftPants(): boolean {
+    return this.isPantsPiece(this.sku, this.title, this.categoryName, this.itemKind());
+  }
+
+  protected isInventoryPants(item: ProductDetail): boolean {
+    return this.isPantsPiece(item.sku, item.title, item.category?.name || '', item.itemKind);
+  }
+
+  protected syncDraftSizesFromMetadata(): void {
+    if (this.itemKind() !== 'garment') return;
+    const currentAll = this.newPieceAllSizes();
+    const isExactClothing =
+      currentAll.length === STANDARD_SIZES.length &&
+      STANDARD_SIZES.every((s, idx) => currentAll[idx] === s);
+    const isExactPants =
+      currentAll.length === PANTS_SIZES.length &&
+      PANTS_SIZES.every((s, idx) => currentAll[idx] === s);
+
+    const wantsPants = this.isDraftPants();
+    if (wantsPants && isExactClothing) {
+      this.applyNewSizePreset('pants');
+    } else if (!wantsPants && isExactPants) {
+      this.applyNewSizePreset('clothing');
+    }
   }
 
   protected toggleNewPieceSize(sz: string): void {
