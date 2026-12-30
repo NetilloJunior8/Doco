@@ -3,11 +3,29 @@ import {
   Component,
   computed,
   inject,
-  input
+  input,
+  output,
+  signal
 } from '@angular/core';
 import { ProductSummary } from '../../core/models/catalog.models';
 import { QuickViewService } from '../../core/services/quick-view.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
+
+export function toGridThumbUrl(url?: string | null): string {
+  if (!url) return '';
+  if (
+    url.startsWith('data:') ||
+    url.startsWith('blob:') ||
+    url.startsWith('http://') ||
+    url.startsWith('https://')
+  ) {
+    return url;
+  }
+  if (url.startsWith('/assets/archive/') && url.endsWith('_cutout.webp')) {
+    return url.slice(0, -'_cutout.webp'.length) + '_cutout_thumb.webp';
+  }
+  return url;
+}
 
 @Component({
   selector: 'doco-product-card',
@@ -19,31 +37,48 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       class="yeezy-item"
       [class.is-out-of-stock]="product().stock === 0"
       [class.has-back]="!!product().secondaryImageUrl"
+      [class.is-cluster-cover]="clusterCount() > 1"
+      [class.is-cluster-expanded]="clusterCount() > 1 && clusterExpanded()"
+      [class.is-cluster-variant]="isClusterVariant()"
+      (mouseenter)="activateBack()"
+      (touchstart)="activateBack()"
+      (focusin)="activateBack()"
       (click)="handleClick()"
       role="button"
       tabindex="0"
-      [attr.aria-label]="product().title"
+      [attr.aria-label]="ariaText()"
     >
+      @if (clusterCount() > 1 && clusterExpanded()) {
+        <button
+          type="button"
+          class="cluster-collapse-btn font-mono"
+          (click)="onCollapseClick($event)"
+          aria-label="Ocultar variantes"
+          title="Ocultar grupo"
+        >
+          −
+        </button>
+      }
+
       <!-- FLOATING GARMENT CUTOUT CANVAS WITH ZERO-STUTTER GPU CROSSFADE -->
       <div class="yeezy-item__stage">
-        @if (product().primaryImageUrl) {
+        @if (frontUrl()) {
           <img
             class="yeezy-item__img yeezy-item__img--front"
-            [src]="product().primaryImageUrl"
+            [src]="frontUrl()"
             [alt]="product().title + ' - Frente'"
-            (error)="onImgError($event)"
+            (error)="onImgError($event, product().primaryImageUrl)"
             [attr.loading]="priority() ? 'eager' : 'lazy'"
             [attr.fetchpriority]="priority() ? 'high' : 'auto'"
             decoding="async"
           />
 
-          @if (product().secondaryImageUrl) {
+          @if (backReady() && backUrl()) {
             <img
               class="yeezy-item__img yeezy-item__img--back"
-              [src]="product().secondaryImageUrl"
+              [src]="backUrl()"
               [alt]="product().title + ' - Espalda'"
-              (error)="onImgError($event)"
-              loading="lazy"
+              (error)="onImgError($event, product().secondaryImageUrl)"
               decoding="async"
             />
           }
@@ -55,7 +90,11 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       <!-- CENTERED MONOSPACE SKU (YEEZY STYLE: WJ-02 / DOCO-01) -->
       <div class="yeezy-item__label font-mono">
         <span class="yeezy-sku">{{ yeezySku() }}</span>
-        @if (product().stock === 0) {
+        @if (clusterCount() > 1 && !clusterExpanded()) {
+          <span class="yeezy-cluster-tag">
+            {{ clusterLabel() || 'ACCESORIOS' }} · +{{ clusterCount() - 1 }}
+          </span>
+        } @else if (product().stock === 0) {
           <span class="yeezy-soldout-tag">AGOTADO</span>
         }
       </div>
@@ -86,6 +125,45 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       contain-intrinsic-size: auto 210px;
       contain: layout style;
       transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.4, 1);
+    }
+
+    .yeezy-item.is-cluster-variant {
+      animation: yzyVariantIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes yzyVariantIn {
+      from {
+        opacity: 0;
+        transform: translateX(-10px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    .cluster-collapse-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      z-index: 6;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-void);
+      border: 1px solid var(--border-strong);
+      color: var(--text-bone);
+      font-size: 0.8rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .cluster-collapse-btn:hover {
+      background: var(--text-bone);
+      color: var(--bg-void);
     }
 
     .yeezy-item:hover,
@@ -173,6 +251,14 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
       color: var(--text-bone);
     }
 
+    .yeezy-cluster-tag {
+      font-size: 0.56rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 1px;
+    }
+
     .yeezy-soldout-tag {
       font-size: 0.58rem;
       letter-spacing: 0.14em;
@@ -183,24 +269,69 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
 export class DocoProductCardComponent {
   readonly product = input.required<ProductSummary>();
   readonly priority = input<boolean>(false);
+  readonly clusterLabel = input<string | null>(null);
+  readonly clusterCount = input<number>(0);
+  readonly clusterExpanded = input<boolean>(false);
+  readonly isClusterVariant = input<boolean>(false);
+  readonly clusterToggle = output<void>();
 
   private readonly quickView = inject(QuickViewService);
   private readonly soundFx = inject(SoundFxService);
 
+  readonly backReady = signal(false);
+
+  readonly frontUrl = computed(() => toGridThumbUrl(this.product().primaryImageUrl));
+  readonly backUrl = computed(() => toGridThumbUrl(this.product().secondaryImageUrl));
+
   readonly yeezySku = computed(() => {
-    const raw = this.product().sku;
+    const raw = this.product().sku || 'DOCO';
     return raw.replace('DOCO-ARC-', 'DOCO-');
   });
 
-  onImgError(e: Event): void {
-    const el = e.target as HTMLImageElement;
-    if (el && el.src.includes('_cutout.webp')) {
-      el.src = el.src.replace('_cutout.webp', '.webp');
+  readonly ariaText = computed(() => {
+    if (this.clusterCount() > 1 && !this.clusterExpanded()) {
+      return `${this.clusterLabel() || 'Accesorios'}: ver ${this.clusterCount()} piezas`;
     }
+    return this.product().title;
+  });
+
+  activateBack(): void {
+    if (!this.backReady() && this.product().secondaryImageUrl) {
+      this.backReady.set(true);
+    }
+  }
+
+  onCollapseClick(event: Event): void {
+    event.stopPropagation();
+    this.soundFx.playClick();
+    this.clusterToggle.emit();
   }
 
   handleClick(): void {
     this.soundFx.playClick();
+    if (this.clusterCount() > 1 && !this.clusterExpanded()) {
+      this.clusterToggle.emit();
+      return;
+    }
     this.quickView.open(this.product());
+  }
+
+  onImgError(event: Event, originalUrl?: string | null): void {
+    const img = event.target as HTMLImageElement;
+    if (!img) return;
+    if (
+      originalUrl &&
+      img.src.includes('_cutout_thumb.webp') &&
+      !img.dataset['thumbFallback']
+    ) {
+      img.dataset['thumbFallback'] = '1';
+      img.src = originalUrl;
+      return;
+    }
+    if (!img.dataset['fallbackApplied']) {
+      img.dataset['fallbackApplied'] = '1';
+      img.src = '/assets/brand/doco-logo-light.png';
+      img.style.opacity = '0.25';
+    }
   }
 }

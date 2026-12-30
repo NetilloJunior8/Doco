@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ProductDetail } from '../models/catalog.models';
 import { AuthService } from './auth.service';
 import { FALLBACK_PRODUCTS } from './catalog.fallback.data';
+import { DEFAULT_SITE_BACKGROUND, SiteBackgroundConfig, ThemeService } from './theme.service';
 
 const STORAGE_KEY = 'thedocoo_custom_products_v1';
 const OVERRIDES_KEY = 'thedocoo_catalog_overrides_v1';
@@ -24,6 +25,8 @@ export interface AdminCatalogOptions {
   brands: string[];
   eras: string[];
   conditions: string[];
+  accessoryGroups: string[];
+  siteBackground?: SiteBackgroundConfig;
 }
 
 export const DEFAULT_ADMIN_OPTIONS: AdminCatalogOptions = {
@@ -33,7 +36,8 @@ export const DEFAULT_ADMIN_OPTIONS: AdminCatalogOptions = {
     'Outerwear & Chamarras',
     'Sudaderas & Crewnecks',
     'Sin Mangas & Muscle',
-    'Pantalones & Denim'
+    'Pantalones & Denim',
+    'Accesorios'
   ],
   brands: [
     'Ed Hardy',
@@ -46,7 +50,9 @@ export const DEFAULT_ADMIN_OPTIONS: AdminCatalogOptions = {
     'Vintage'
   ],
   eras: ['VINTAGE', 'Y2K', 'STREETWEAR', 'WORKWEAR', 'ARCHIVE'],
-  conditions: ['MINT 9/10', 'VINTAGE 8/10', 'DEADSTOCK', 'NUEVA 10/10', 'DISTRESSED']
+  conditions: ['MINT 9/10', 'VINTAGE 8/10', 'DEADSTOCK', 'NUEVA 10/10', 'DISTRESSED'],
+  accessoryGroups: ['Cinturones', 'Gorras', 'Lentes', 'Vinilos', 'Discos CD', 'Bolsas', 'Joyería'],
+  siteBackground: { ...DEFAULT_SITE_BACKGROUND }
 };
 
 export type SyncStatus = 'synced' | 'syncing' | 'local-only' | 'error';
@@ -77,6 +83,7 @@ interface SupabaseCustomRow {
 export class CustomCatalogService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly theme = inject(ThemeService);
 
   readonly customProducts = signal<ProductDetail[]>(this.loadFromStorage());
   readonly overrides = signal<Record<string, ProductOverride>>(this.loadOverrides());
@@ -105,6 +112,10 @@ export class CustomCatalogService {
   private pendingWrites = 0;
 
   constructor() {
+    const initialOpts = this.adminOptions();
+    if (initialOpts.siteBackground) {
+      this.theme.applySiteBackgroundConfig(initialOpts.siteBackground);
+    }
     this.syncFromServer(true);
     this.setupLiveSyncListeners();
   }
@@ -113,6 +124,12 @@ export class CustomCatalogService {
     // Never let a background poll overwrite local state while an admin write is in flight
     if (this.pendingWrites > 0 && !forceFullCustom) {
       return;
+    }
+
+    // Fire custom payload fetch in parallel on forced/initial loads to cut startup latency in half
+    const firedParallelCustom = forceFullCustom && !this.hasLoadedCustomPayloads;
+    if (firedParallelCustom) {
+      this.fetchCustomPayloads();
     }
 
     const metaUrl = `${this.tableUrl}?select=sku,stock,price_mxn,size_label,hidden,updated_at&order=updated_at.desc`;
@@ -178,13 +195,16 @@ export class CustomCatalogService {
           }
 
           const needsCustomFetch =
-            forceFullCustom ||
-            !this.hasLoadedCustomPayloads ||
-            customTriggerSignature !== this.lastCustomTriggerSignature;
+            !firedParallelCustom &&
+            (forceFullCustom ||
+              !this.hasLoadedCustomPayloads ||
+              customTriggerSignature !== this.lastCustomTriggerSignature);
 
           if (needsCustomFetch) {
             this.lastCustomTriggerSignature = customTriggerSignature;
             this.fetchCustomPayloads();
+          } else if (firedParallelCustom) {
+            this.lastCustomTriggerSignature = customTriggerSignature;
           }
         },
         error: () => {
@@ -231,6 +251,9 @@ export class CustomCatalogService {
           if (serverOptions) {
             this.adminOptions.set(serverOptions);
             this.saveAdminOptionsLocal(serverOptions);
+            if (serverOptions.siteBackground) {
+              this.theme.applySiteBackgroundConfig(serverOptions.siteBackground);
+            }
           }
         },
         error: () => {
@@ -239,11 +262,18 @@ export class CustomCatalogService {
       });
   }
 
-  saveAdminOptions(next: AdminCatalogOptions, onResult?: (synced: boolean, msg: string) => void): void {
+  saveAdminOptions(
+    next: AdminCatalogOptions,
+    onResult?: (synced: boolean, msg: string) => void,
+    forcePreviewBg = false
+  ): void {
     const prev = this.adminOptions();
     const clean = this.normalizeOptions(next);
     this.adminOptions.set(clean);
     this.saveAdminOptionsLocal(clean);
+    if (clean.siteBackground) {
+      this.theme.applySiteBackgroundConfig(clean.siteBackground, forcePreviewBg);
+    }
 
     const payload = {
       sku: ADMIN_OPTIONS_SKU,
@@ -639,11 +669,24 @@ export class CustomCatalogService {
       }
       return unique.length > 0 ? unique : [...fallback];
     };
+    const bgRaw = raw?.siteBackground;
+    const siteBackground: SiteBackgroundConfig = bgRaw
+      ? {
+          defaultMode: bgRaw.defaultMode || DEFAULT_SITE_BACKGROUND.defaultMode,
+          customUrl: typeof bgRaw.customUrl === 'string' ? bgRaw.customUrl.trim() : '',
+          customContrast: bgRaw.customContrast === 'light' ? 'light' : 'dark',
+          overlayOpacity: Number.isFinite(Number(bgRaw.overlayOpacity))
+            ? Math.max(0, Math.min(0.8, Number(bgRaw.overlayOpacity)))
+            : DEFAULT_SITE_BACKGROUND.overlayOpacity
+        }
+      : { ...DEFAULT_SITE_BACKGROUND };
     return {
       categories: cleanList(raw?.categories, DEFAULT_ADMIN_OPTIONS.categories),
       brands: cleanList(raw?.brands, DEFAULT_ADMIN_OPTIONS.brands),
       eras: cleanList(raw?.eras, DEFAULT_ADMIN_OPTIONS.eras),
-      conditions: cleanList(raw?.conditions, DEFAULT_ADMIN_OPTIONS.conditions)
+      conditions: cleanList(raw?.conditions, DEFAULT_ADMIN_OPTIONS.conditions),
+      accessoryGroups: cleanList(raw?.accessoryGroups, DEFAULT_ADMIN_OPTIONS.accessoryGroups),
+      siteBackground
     };
   }
 

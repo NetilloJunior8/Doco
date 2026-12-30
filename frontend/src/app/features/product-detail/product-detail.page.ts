@@ -7,6 +7,7 @@ import { CatalogService } from '../../core/services/catalog.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
 import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatters';
+import { formatSizesSummary } from '../../core/utils/size-availability';
 import { DocoBadgeComponent } from '../../shared/components/doco-badge.component';
 import { DocoStateViewComponent } from '../../shared/components/doco-state-view.component';
 
@@ -93,7 +94,7 @@ import { DocoStateViewComponent } from '../../shared/components/doco-state-view.
             <p class="specs__desc">{{ item.description }}</p>
 
             <div class="specs__table font-mono">
-              <div><span>TALLA</span><strong>{{ item.sizeLabel }}</strong></div>
+              <div><span>TALLA</span><strong>{{ formatSizes(item.sizeLabel, item.stock) }}</strong></div>
               <div><span>MEDIDAS EXACTAS</span><strong>{{ item.measurements || 'Verificadas por Thedocoo' }}</strong></div>
               <div><span>CATEGORÍA</span><strong>{{ item.category.name }}</strong></div>
               <div><span>ERA / ESTILO</span><strong>{{ formatEra(item.styleEra) }}</strong></div>
@@ -701,6 +702,10 @@ export class ProductDetailPageComponent implements OnInit {
         }
       }
     });
+  }
+
+  protected formatSizes(sizeLabel: string, stock: number): string {
+    return formatSizesSummary(sizeLabel, stock);
   }
 
   protected orderDirectViaWa(item: ProductDetail): void {

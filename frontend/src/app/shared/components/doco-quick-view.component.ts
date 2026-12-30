@@ -14,9 +14,7 @@ import { SoundFxService } from '../../core/services/sound-fx.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
 import { formatCondition, formatEra, formatMxn } from '../../core/utils/formatters';
 import {
-  STANDARD_SIZES,
-  StandardSize,
-  parseAvailableSizes
+  parseSizeOptions
 } from '../../core/utils/size-availability';
 
 @Component({
@@ -171,11 +169,11 @@ import {
               <span class="yeezy-price">{{ itemPriceFormatted() }}</span>
             </div>
 
-            <!-- CUSTOMER SIZE SELECTOR (S / M / L WITH PER-SIZE AVAILABILITY) -->
+            <!-- CUSTOMER SIZE SELECTOR (CLOTHING, PANTS, CUSTOM & UNITALLA) -->
             <div class="size-selector" role="radiogroup" aria-label="Seleccionar talla">
               <span class="size-selector__label">TALLA:</span>
               <div class="size-selector__pills">
-                @for (sz of standardSizes; track sz) {
+                @for (sz of displaySizes(); track sz) {
                   <button
                     type="button"
                     class="size-pill"
@@ -616,7 +614,8 @@ import {
     .size-pill {
       min-width: 44px;
       height: 35px;
-      padding: 0 0.65rem;
+      padding: 0 0.7rem;
+      white-space: nowrap;
       background: transparent;
       border: 1px solid var(--border-strong);
       color: var(--text-bone);
@@ -772,12 +771,11 @@ export class DocoQuickViewComponent {
   private readonly soundFx = inject(SoundFxService);
   private readonly whatsapp = inject(WhatsAppService);
 
-  readonly standardSizes = STANDARD_SIZES;
   readonly currentSlideIndex = signal(0);
   readonly isZoomed = signal(false);
   readonly infoExpanded = signal(false);
   readonly recentlyAdded = signal(false);
-  readonly selectedSize = signal<StandardSize>('M');
+  readonly selectedSize = signal<string>('M');
 
   // Touch Swipe tracking
   private touchStartX = 0;
@@ -831,16 +829,18 @@ export class DocoQuickViewComponent {
   readonly itemTitle = computed(() => this.summary()?.title || '');
   readonly itemSize = computed(() => this.detail()?.sizeLabel ?? this.summary()?.sizeLabel ?? 'M');
   readonly itemStock = computed(() => this.detail()?.stock ?? this.summary()?.stock ?? 1);
-  readonly availableSizes = computed<StandardSize[]>(() =>
-    parseAvailableSizes(this.itemSize(), this.itemStock())
+  readonly parsedSizes = computed(() =>
+    parseSizeOptions(this.itemSize(), this.itemStock())
   );
+  readonly displaySizes = computed<string[]>(() => this.parsedSizes().allSizes);
+  readonly availableSizes = computed<string[]>(() => this.parsedSizes().availableSizes);
   readonly isSoldOut = computed(() => this.itemStock() === 0 || this.availableSizes().length === 0);
 
-  isSizeAvailable(sz: StandardSize): boolean {
+  isSizeAvailable(sz: string): boolean {
     return this.availableSizes().includes(sz);
   }
 
-  selectSize(sz: StandardSize): void {
+  selectSize(sz: string): void {
     if (!this.isSizeAvailable(sz)) return;
     this.selectedSize.set(sz);
     this.soundFx.playClick();

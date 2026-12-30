@@ -15,11 +15,21 @@ import { CatalogService } from '../../core/services/catalog.service';
 import { CheckoutService } from '../../core/services/checkout.service';
 import { CustomCatalogService } from '../../core/services/custom-catalog.service';
 import {
+  DEFAULT_SITE_BACKGROUND,
+  DocoTheme,
+  SiteBackgroundConfig,
+  ThemeService
+} from '../../core/services/theme.service';
+import {
+  ACCESSORY_SIZES,
+  PANTS_SIZES,
   STANDARD_SIZES,
-  StandardSize,
   encodeAvailableSizes,
+  encodeSizeOptions,
   formatSizesSummary,
-  parseAvailableSizes
+  normalizeSizeToken,
+  parseAvailableSizes,
+  parseSizeOptions
 } from '../../core/utils/size-availability';
 import { DocoSectionHeaderComponent } from '../../shared/components/doco-section-header.component';
 
@@ -36,6 +46,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp|avif|heic|heif|gif|bmp)$/i;
 const MAX_IMAGE_BYTES = 30 * 1024 * 1024; // 30 MB high-res desktop & studio photos
+const MAX_BG_GIF_BYTES = 1.2 * 1024 * 1024; // 1.2 MB animated GIF background limit
 const MAX_PHOTOS_PER_ITEM = 6;
 
 @Component({
@@ -85,23 +96,180 @@ const MAX_PHOTOS_PER_ITEM = 6;
         </div>
       </div>
 
+      <!-- SITE BACKGROUND / GIF / IMAGE MANAGER -->
+      <section class="admin-card bg-manager-card font-mono">
+        <div class="bg-manager-head">
+          <div>
+            <h2 class="section-sub">+ FONDO DE LA PÁGINA (GIF, IMAGEN O TEMA ANIMADO)</h2>
+            <p class="inv-sub">Elige un fondo predeterminado o sube un GIF animado / imagen propia para todos los visitantes.</p>
+          </div>
+          <button
+            type="button"
+            class="mini-btn mini-btn--zero"
+            (click)="bgPanelOpen.set(!bgPanelOpen())"
+          >
+            {{ bgPanelOpen() ? 'OCULTAR −' : 'CONFIGURAR +' }}
+          </button>
+        </div>
+
+        @if (bgPanelOpen()) {
+          <div class="bg-manager-body">
+            <div class="bg-mode-pills">
+              <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'dark'" [class.is-agotada]="bgDraftMode() !== 'dark'" (click)="setBgDraftMode('dark')">DARK</button>
+              <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'light'" [class.is-agotada]="bgDraftMode() !== 'light'" (click)="setBgDraftMode('light')">WHITE</button>
+              <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'vapor'" [class.is-agotada]="bgDraftMode() !== 'vapor'" (click)="setBgDraftMode('vapor')">HUMO ANIMADO</button>
+              <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'studio'" [class.is-agotada]="bgDraftMode() !== 'studio'" (click)="setBgDraftMode('studio')">ESTUDIO CLARO</button>
+              <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'custom'" [class.is-agotada]="bgDraftMode() !== 'custom'" (click)="setBgDraftMode('custom')">GIF / IMAGEN</button>
+            </div>
+
+            <div class="grid-2">
+              <div class="custom-opt-field">
+                <span class="opt-block-label">SUBIR GIF (MÁX 1.2 MB) O IMAGEN DESDE PC / CEL</span>
+                <label class="file-picker bg-file-picker">
+                  <input type="file" accept="image/gif,image/webp,image/jpeg,image/png,image/avif" (change)="onBgFileSelected($event)" />
+                  <span>+ SELECCIONAR GIF O IMAGEN DE FONDO</span>
+                </label>
+                <input
+                  type="text"
+                  [(ngModel)]="bgCustomUrl"
+                  name="bgCustomUrl"
+                  placeholder="O pega URL https://... (.gif, .webp, .jpg)"
+                  (ngModelChange)="onBgUrlChanged($event)"
+                />
+              </div>
+
+              <div class="custom-opt-field">
+                <span class="opt-block-label">CONTRASTE DEL TEXTO Y OPACIDAD</span>
+                <div class="bg-mode-pills">
+                  <button
+                    type="button"
+                    class="size-toggle-btn"
+                    [class.is-available]="bgContrast() === 'dark'"
+                    [class.is-agotada]="bgContrast() !== 'dark'"
+                    (click)="bgContrast.set('dark')"
+                  >
+                    TEXTO BLANCO
+                  </button>
+                  <button
+                    type="button"
+                    class="size-toggle-btn"
+                    [class.is-available]="bgContrast() === 'light'"
+                    [class.is-agotada]="bgContrast() !== 'light'"
+                    (click)="bgContrast.set('light')"
+                  >
+                    TEXTO NEGRO
+                  </button>
+                </div>
+                <label class="bg-slider-label">
+                  <span>OSCURECIDO / VELADURA: {{ Math.round(bgOverlayOpacity() * 100) }}%</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="0.75"
+                    step="0.05"
+                    [value]="bgOverlayOpacity()"
+                    (input)="onBgOpacityInput($event)"
+                  />
+                </label>
+              </div>
+            </div>
+
+            @if (bgCustomUrl.trim() || bgDraftMode() === 'vapor' || bgDraftMode() === 'studio') {
+              <div class="bg-preview-strip" [class.is-light-preview]="bgDraftMode() === 'studio' || (bgDraftMode() === 'custom' && bgContrast() === 'light')">
+                @if (bgCustomUrl.trim()) {
+                  <img [src]="bgCustomUrl" alt="Vista previa de fondo" class="bg-preview-img" />
+                  <div class="bg-preview-scrim" [class.is-light]="bgContrast() === 'light'" [style.opacity]="bgOverlayOpacity()"></div>
+                }
+                <span class="bg-preview-label">THEDOCOO · VISTA PREVIA ({{ bgDraftMode().toUpperCase() }})</span>
+              </div>
+            }
+
+            @if (bgFeedback()) {
+              <p class="feedback" [class.feedback--error]="bgFeedbackIsError()">{{ bgFeedback() }}</p>
+            }
+
+            <div class="inv-actions-top">
+              <button type="button" class="mini-btn" (click)="saveSiteBackground()">
+                GUARDAR FONDO EN VIVO →
+              </button>
+              @if (bgCustomUrl.trim()) {
+                <button type="button" class="mini-btn mini-btn--del" (click)="clearCustomBackground()">
+                  QUITAR GIF / IMAGEN
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
       <form class="admin-card" (ngSubmit)="createPiece()" novalidate>
-        <h2 class="section-sub font-mono">+ AGREGAR NUEVA PRENDA O MERCH</h2>
+        <div class="create-kind-tabs font-mono" role="tablist" aria-label="Tipo de artículo">
+          <button
+            type="button"
+            class="kind-tab"
+            [class.is-active]="itemKind() === 'garment'"
+            (click)="setItemKind('garment')"
+          >
+            + AGREGAR PRENDA
+          </button>
+          <button
+            type="button"
+            class="kind-tab"
+            [class.is-active]="itemKind() === 'accessory'"
+            (click)="setItemKind('accessory')"
+          >
+            + AGREGAR ACCESORIO (YZY)
+          </button>
+        </div>
+
+        @if (itemKind() === 'accessory') {
+          <div class="custom-opt-field accessory-group-box font-mono">
+            <span class="opt-block-label">GRUPO DEL ACCESORIO (SE AGRUPAN COMO VARIANTES ESTILO YZY)</span>
+            <p class="acc-hint">
+              Todos los artículos con el mismo grupo (ej. Cinturones o Discos CD) se ven bajo el primero y al darle clic se despliegan los demás sin saturar la página.
+            </p>
+            <div class="opt-input-row">
+              <input
+                type="text"
+                [(ngModel)]="accessoryGroup"
+                name="accessoryGroup"
+                placeholder="Ej. Cinturones, Gorras, Lentes, Vinilos, Discos CD..."
+                maxlength="40"
+              />
+              <button
+                type="button"
+                class="mini-btn mini-btn--zero"
+                (click)="saveCustomOption('accessoryGroups', accessoryGroup)"
+                title="Guardar este grupo de accesorios"
+              >
+                + GUARDAR
+              </button>
+            </div>
+            <div class="opt-chips">
+              @for (grp of customCatalog.adminOptions().accessoryGroups; track grp) {
+                <span class="opt-chip" [class.is-active]="accessoryGroup === grp">
+                  <button type="button" class="opt-chip__pick" (click)="accessoryGroup = grp">{{ grp }}</button>
+                  <button type="button" class="opt-chip__del" (click)="removeCustomOption('accessoryGroups', grp)" title="Quitar grupo">×</button>
+                </span>
+              }
+            </div>
+          </div>
+        }
 
         <div class="grid-2">
           <label class="font-mono">
-            <span>SKU ÚNICO (EJ. TS-036, MERCH-01, S-009)</span>
-            <input type="text" [(ngModel)]="sku" name="sku" placeholder="MERCH-01" maxlength="24" />
+            <span>{{ itemKind() === 'accessory' ? 'SKU ÚNICO (EJ. ACC-01, BLT-01, CD-01)' : 'SKU ÚNICO (EJ. TS-036, DP-01, S-009)' }}</span>
+            <input type="text" [(ngModel)]="sku" name="sku" [placeholder]="itemKind() === 'accessory' ? 'ACC-01' : 'TS-036'" maxlength="24" />
           </label>
           <label class="font-mono">
             <span>TÍTULO DE LA PIEZA</span>
-            <input type="text" [(ngModel)]="title" name="title" placeholder="Playera Merch Thedocoo..." maxlength="150" />
+            <input type="text" [(ngModel)]="title" name="title" [placeholder]="itemKind() === 'accessory' ? 'Cinturón Vintage...' : 'Playera / Pantalón Vintage...'" maxlength="150" />
           </label>
         </div>
 
         <label class="font-mono">
           <span>DESCRIPCIÓN (OPCIONAL)</span>
-          <textarea [(ngModel)]="description" name="description" rows="2" placeholder="Detalles de la prenda o merch, estado, gráficos..." maxlength="500"></textarea>
+          <textarea [(ngModel)]="description" name="description" rows="2" placeholder="Detalles de la prenda o accesorio, estado, gráficos..." maxlength="500"></textarea>
         </label>
 
         <div class="grid-3">
@@ -119,21 +287,51 @@ const MAX_PHOTOS_PER_ITEM = 6;
           </label>
         </div>
 
-        <!-- NEW PIECE AVAILABLE SIZES (XS TO XXL) -->
+        <!-- FLEXIBLE AVAILABLE SIZES (CLOTHING, PANTS 28-40, UNITALLA & CUSTOM) -->
         <div class="custom-opt-block font-mono">
-          <span class="opt-block-label">TALLAS DISPONIBLES PARA ESTA PRENDA (CLIC PARA ACTIVAR O AGOTAR)</span>
+          <div class="size-preset-row">
+            <span class="opt-block-label">TALLAS (CLIC PARA ACTIVAR O AGOTAR · × PARA QUITAR)</span>
+            <div class="size-presets">
+              <button type="button" class="preset-btn" (click)="applyNewSizePreset('clothing')">[ ROPA XS–XXL ]</button>
+              <button type="button" class="preset-btn" (click)="applyNewSizePreset('pants')">[ PANTALONES 28–40 ]</button>
+              <button type="button" class="preset-btn" (click)="applyNewSizePreset('unitalla')">[ UNITALLA ]</button>
+            </div>
+          </div>
           <div class="size-toggle-pills">
-            @for (sz of standardSizes; track sz) {
-              <button
-                type="button"
-                class="size-toggle-btn"
-                [class.is-available]="newPieceSizes().includes(sz)"
-                [class.is-agotada]="!newPieceSizes().includes(sz)"
-                (click)="toggleNewPieceSize(sz)"
-              >
-                {{ sz }}
-              </button>
+            @for (sz of newPieceAllSizes(); track sz) {
+              <span class="size-chip-wrap">
+                <button
+                  type="button"
+                  class="size-toggle-btn"
+                  [class.is-available]="newPieceAvailableSizes().includes(sz)"
+                  [class.is-agotada]="!newPieceAvailableSizes().includes(sz)"
+                  (click)="toggleNewPieceSize(sz)"
+                >
+                  {{ sz }}
+                </button>
+                <button
+                  type="button"
+                  class="size-chip-del"
+                  (click)="removeNewPieceSize(sz)"
+                  title="Quitar talla"
+                >
+                  ×
+                </button>
+              </span>
             }
+          </div>
+          <div class="opt-input-row size-custom-add">
+            <input
+              type="text"
+              [(ngModel)]="customSizeInput"
+              name="customSizeInput"
+              placeholder="Ej. 29, 31, 30X32, 7 3/8..."
+              maxlength="16"
+              (keydown.enter)="$event.preventDefault(); addCustomNewPieceSize()"
+            />
+            <button type="button" class="mini-btn mini-btn--zero" (click)="addCustomNewPieceSize()">
+              + TALLA
+            </button>
           </div>
         </div>
 
@@ -336,7 +534,13 @@ const MAX_PHOTOS_PER_ITEM = 6;
             <div class="inv-row" [class.is-zero]="item.stock === 0">
               <img [src]="item.images[0]?.imageUrl" [alt]="item.sku" class="inv-thumb" />
               <div class="inv-meta">
-                <strong class="inv-sku">{{ item.sku }} · TALLAS: {{ formatSizes(item.sizeLabel, item.stock) }}</strong>
+                <strong class="inv-sku">
+                  {{ item.sku }}
+                  @if (item.itemKind === 'accessory') {
+                    <span class="acc-badge">ACCESORIO{{ item.accessoryGroup ? ' · ' + item.accessoryGroup.toUpperCase() : '' }}</span>
+                  }
+                  · TALLAS: {{ formatSizes(item.sizeLabel, item.stock) }}
+                </strong>
                 <span class="inv-title">{{ item.title }}</span>
               </div>
 
@@ -344,7 +548,7 @@ const MAX_PHOTOS_PER_ITEM = 6;
                 <div class="size-toggle-group" role="group" aria-label="Disponibilidad por talla">
                   <span class="size-group-label">TALLAS (CLIC PARA AGOTAR)</span>
                   <div class="size-toggle-pills">
-                    @for (sz of standardSizes; track sz) {
+                    @for (sz of getItemAllSizes(item); track sz) {
                       <button
                         type="button"
                         class="size-toggle-btn"
@@ -356,6 +560,30 @@ const MAX_PHOTOS_PER_ITEM = 6;
                         {{ sz }}
                       </button>
                     }
+                    <button
+                      type="button"
+                      class="preset-mini-btn"
+                      (click)="applyPantsSizesToItem(item, priceInput.value)"
+                      title="Cambiar esta prenda a tallas de pantalón 28–40"
+                    >
+                      28-40
+                    </button>
+                    <input
+                      #invCustomSize
+                      type="text"
+                      class="inv-size-input"
+                      placeholder="+talla"
+                      maxlength="16"
+                      (keydown.enter)="$event.preventDefault(); addCustomSizeToItem(item, invCustomSize, priceInput.value)"
+                    />
+                    <button
+                      type="button"
+                      class="preset-mini-btn"
+                      (click)="addCustomSizeToItem(item, invCustomSize, priceInput.value)"
+                      title="Agregar talla personalizada"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
 
@@ -785,6 +1013,38 @@ const MAX_PHOTOS_PER_ITEM = 6;
       color: var(--text-bone);
       border-color: var(--text-bone);
     }
+    .bg-manager-card { margin-bottom: 1.25rem; }
+    .bg-manager-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .bg-manager-head .section-sub { margin-bottom: 0.25rem; }
+    .bg-manager-body { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
+    .bg-mode-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .bg-file-picker { padding: 0.65rem 0.85rem; font-size: 0.68rem; }
+    .bg-slider-label { margin: 0.35rem 0 0; gap: 0.3rem; font-size: 0.62rem; }
+    .bg-slider-label input[type='range'] { width: 100%; padding: 0; accent-color: var(--text-bone); }
+    .bg-preview-strip { position: relative; height: 76px; border: 1px solid var(--border-strong); overflow: hidden; display: flex; align-items: center; justify-content: center; background: #0c0c10; color: #fff; }
+    .bg-preview-strip.is-light-preview { background: #ececf0; color: #000; }
+    .bg-preview-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .bg-preview-scrim { position: absolute; inset: 0; background: #000; }
+    .bg-preview-scrim.is-light { background: #fff; }
+    .bg-preview-label { position: relative; z-index: 2; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; }
+    .create-kind-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .kind-tab { cursor: pointer; padding: 0.58rem 0.95rem; background: transparent; color: var(--text-muted); border: 1px solid var(--border-strong); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; }
+    .kind-tab.is-active { background: var(--text-bone); color: var(--bg-void); border-color: var(--text-bone); }
+    .accessory-group-box { margin-bottom: 1rem; }
+    .acc-hint { margin: 0; font-size: 0.64rem; color: var(--text-muted); line-height: 1.4; }
+    .size-preset-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .size-presets { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .preset-btn { background: transparent; border: none; color: var(--text-muted); font-size: 0.6rem; letter-spacing: 0.06em; cursor: pointer; padding: 0.15rem 0.25rem; }
+    .preset-btn:hover { color: var(--text-bone); }
+    .size-chip-wrap { display: inline-flex; align-items: stretch; }
+    .size-chip-del { background: var(--bg-void); color: var(--text-dim); border: 1px solid var(--border-subtle); border-left: none; padding: 0 0.32rem; font-size: 0.72rem; cursor: pointer; }
+    .size-chip-del:hover { color: var(--text-bone); }
+    .size-custom-add { max-width: 340px; }
+    .size-custom-add input { padding: 0.42rem 0.6rem; font-size: 0.74rem; }
+    .acc-badge { display: inline-block; margin-left: 0.35rem; padding: 0.1rem 0.35rem; border: 1px solid var(--border-strong); font-size: 0.56rem; letter-spacing: 0.08em; color: var(--text-bone); }
+    .preset-mini-btn { height: 30px; padding: 0 0.45rem; background: transparent; color: var(--text-muted); border: 1px dashed var(--border-strong); font-size: 0.6rem; font-weight: 700; cursor: pointer; }
+    .preset-mini-btn:hover { color: var(--text-bone); border-color: var(--text-bone); }
+    .inv-size-input { width: 64px; height: 30px; padding: 0 0.35rem !important; font-size: 0.64rem !important; }
     .del-btn {
       background: transparent;
       border: none;
@@ -799,16 +1059,20 @@ const MAX_PHOTOS_PER_ITEM = 6;
   `]
 })
 export class AdminPageComponent implements OnInit {
+  protected readonly Math = Math;
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly catalogService = inject(CatalogService);
   private readonly checkoutService = inject(CheckoutService);
   protected readonly customCatalog = inject(CustomCatalogService);
+  private readonly theme = inject(ThemeService);
 
   protected readonly categories = signal<Category[]>(FALLBACK_CATEGORIES);
   protected readonly brands = signal<Brand[]>(FALLBACK_BRANDS);
   protected readonly uploadedImages = signal<string[]>([]);
-  protected readonly newPieceSizes = signal<StandardSize[]>([...STANDARD_SIZES]);
+  protected readonly itemKind = signal<'garment' | 'accessory'>('garment');
+  protected readonly newPieceAllSizes = signal<string[]>([...STANDARD_SIZES]);
+  protected readonly newPieceAvailableSizes = signal<string[]>([...STANDARD_SIZES]);
   protected readonly saving = signal(false);
   protected readonly feedback = signal('');
   protected readonly feedbackIsError = signal(false);
@@ -816,12 +1080,24 @@ export class AdminPageComponent implements OnInit {
   protected readonly inventoryFeedback = signal('');
   protected readonly inventoryFeedbackIsError = signal(false);
 
+  // Site background / GIF manager state
+  protected readonly bgPanelOpen = signal(false);
+  protected readonly bgDraftMode = signal<DocoTheme>(DEFAULT_SITE_BACKGROUND.defaultMode);
+  protected readonly bgContrast = signal<'dark' | 'light'>(DEFAULT_SITE_BACKGROUND.customContrast);
+  protected readonly bgOverlayOpacity = signal<number>(DEFAULT_SITE_BACKGROUND.overlayOpacity);
+  protected readonly bgFeedback = signal('');
+  protected readonly bgFeedbackIsError = signal(false);
+  protected bgCustomUrl = '';
+
   protected readonly filteredInventory = computed(() => {
     const q = this.inventoryFilter().trim().toLowerCase();
     const list = this.customCatalog.allEffectiveProducts();
     if (!q) return list;
     return list.filter(
-      (p) => p.sku.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)
+      (p) =>
+        p.sku.toLowerCase().includes(q) ||
+        p.title.toLowerCase().includes(q) ||
+        (p.accessoryGroup || '').toLowerCase().includes(q)
     );
   });
 
@@ -835,6 +1111,8 @@ export class AdminPageComponent implements OnInit {
   protected brandName = 'Vintage';
   protected styleEraInput = 'Y2K';
   protected conditionInput = 'MINT 9/10';
+  protected accessoryGroup = 'Cinturones';
+  protected customSizeInput = '';
   protected imageUrl = '';
 
   ngOnInit(): void {
@@ -846,6 +1124,13 @@ export class AdminPageComponent implements OnInit {
     if (opts.brands.length) this.brandName = opts.brands[0];
     if (opts.eras.length) this.styleEraInput = opts.eras[0];
     if (opts.conditions.length) this.conditionInput = opts.conditions[0];
+    if (opts.accessoryGroups.length) this.accessoryGroup = opts.accessoryGroups[0];
+
+    const bg = opts.siteBackground || this.theme.siteBackground();
+    this.bgDraftMode.set(bg.defaultMode);
+    this.bgContrast.set(bg.customContrast);
+    this.bgOverlayOpacity.set(bg.overlayOpacity);
+    this.bgCustomUrl = bg.customUrl || '';
 
     this.catalogService.getCategories().subscribe((c) => {
       if (c?.length) this.categories.set(c);
@@ -855,14 +1140,169 @@ export class AdminPageComponent implements OnInit {
     });
   }
 
-  protected toggleNewPieceSize(sz: StandardSize): void {
-    this.newPieceSizes.update((curr) =>
+  protected setItemKind(kind: 'garment' | 'accessory'): void {
+    this.itemKind.set(kind);
+    if (kind === 'accessory') {
+      this.categoryName = 'Accesorios';
+      const groups = this.customCatalog.adminOptions().accessoryGroups;
+      if (!this.accessoryGroup && groups.length) this.accessoryGroup = groups[0];
+      this.applyNewSizePreset('unitalla');
+    } else {
+      const cats = this.customCatalog.adminOptions().categories;
+      if (this.categoryName === 'Accesorios' && cats.length) {
+        this.categoryName = cats[0];
+      }
+      this.applyNewSizePreset('clothing');
+    }
+  }
+
+  protected applyNewSizePreset(preset: 'clothing' | 'pants' | 'unitalla'): void {
+    const list =
+      preset === 'pants'
+        ? [...PANTS_SIZES]
+        : preset === 'unitalla'
+          ? [...ACCESSORY_SIZES]
+          : [...STANDARD_SIZES];
+    this.newPieceAllSizes.set(list);
+    this.newPieceAvailableSizes.set(list);
+  }
+
+  protected toggleNewPieceSize(sz: string): void {
+    this.newPieceAvailableSizes.update((curr) =>
       curr.includes(sz) ? curr.filter((s) => s !== sz) : [...curr, sz]
     );
   }
 
+  protected removeNewPieceSize(sz: string): void {
+    const nextAll = this.newPieceAllSizes().filter((s) => s !== sz);
+    if (nextAll.length === 0) return;
+    this.newPieceAllSizes.set(nextAll);
+    this.newPieceAvailableSizes.update((curr) => curr.filter((s) => s !== sz));
+  }
+
+  protected addCustomNewPieceSize(): void {
+    const clean = normalizeSizeToken(this.customSizeInput);
+    if (!clean) return;
+    if (!this.newPieceAllSizes().includes(clean)) {
+      this.newPieceAllSizes.update((curr) => [...curr, clean]);
+    }
+    if (!this.newPieceAvailableSizes().includes(clean)) {
+      this.newPieceAvailableSizes.update((curr) => [...curr, clean]);
+    }
+    this.customSizeInput = '';
+  }
+
+  protected setBgDraftMode(mode: DocoTheme): void {
+    this.bgDraftMode.set(mode);
+    if (mode === 'light' || mode === 'studio') {
+      this.bgContrast.set('light');
+    } else if (mode === 'dark' || mode === 'vapor') {
+      this.bgContrast.set('dark');
+    }
+  }
+
+  protected onBgUrlChanged(url: string): void {
+    if ((url || '').trim()) {
+      this.bgDraftMode.set('custom');
+    }
+  }
+
+  protected onBgOpacityInput(event: Event): void {
+    const val = Number((event.target as HTMLInputElement).value);
+    if (Number.isFinite(val)) {
+      this.bgOverlayOpacity.set(Math.max(0, Math.min(0.75, val)));
+    }
+  }
+
+  protected async onBgFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const mime = (file.type || '').toLowerCase();
+    const isGif = mime === 'image/gif' || /\.gif$/i.test(file.name);
+
+    if (isGif) {
+      if (file.size > MAX_BG_GIF_BYTES) {
+        this.bgFeedbackIsError.set(true);
+        this.bgFeedback.set(
+          `El GIF pesa ${(file.size / 1024 / 1024).toFixed(2)} MB (máx. 1.2 MB). Comprímelo o pega un enlace URL de GIF.`
+        );
+        input.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        this.bgCustomUrl = String(reader.result || '');
+        this.bgDraftMode.set('custom');
+        this.bgFeedbackIsError.set(false);
+        this.bgFeedback.set(`GIF animado listo (${Math.round(file.size / 1024)} KB). Pulsa GUARDAR FONDO EN VIVO.`);
+      };
+      reader.onerror = () => {
+        this.bgFeedbackIsError.set(true);
+        this.bgFeedback.set('No se pudo leer el archivo GIF.');
+      };
+      reader.readAsDataURL(file);
+      input.value = '';
+      return;
+    }
+
+    this.bgFeedbackIsError.set(false);
+    this.bgFeedback.set('Optimizando imagen de fondo...');
+    const optimized = await this.compressBgImage(file);
+    if (!optimized) {
+      this.bgFeedbackIsError.set(true);
+      this.bgFeedback.set('No se pudo procesar la imagen de fondo.');
+    } else {
+      this.bgCustomUrl = optimized;
+      this.bgDraftMode.set('custom');
+      this.bgFeedbackIsError.set(false);
+      this.bgFeedback.set(`Imagen de fondo lista (${Math.round(optimized.length / 1024)} KB). Pulsa GUARDAR FONDO EN VIVO.`);
+    }
+    input.value = '';
+  }
+
+  protected saveSiteBackground(): void {
+    if (!this.auth.isAdmin()) return;
+    const rawUrl = this.bgCustomUrl.trim();
+    const mode = this.bgDraftMode();
+    if (mode === 'custom' && !rawUrl) {
+      this.bgFeedbackIsError.set(true);
+      this.bgFeedback.set('Sube un GIF / imagen o pega una URL antes de guardar.');
+      return;
+    }
+    const cfg: SiteBackgroundConfig = {
+      defaultMode: mode,
+      customUrl: rawUrl,
+      customContrast: this.bgContrast(),
+      overlayOpacity: this.bgOverlayOpacity()
+    };
+    const nextOpts = {
+      ...this.customCatalog.adminOptions(),
+      siteBackground: cfg
+    };
+    this.bgFeedbackIsError.set(false);
+    this.bgFeedback.set('Guardando fondo en vivo en Supabase...');
+    this.customCatalog.saveAdminOptions(
+      nextOpts,
+      (synced, msg) => {
+        this.bgFeedbackIsError.set(!synced);
+        this.bgFeedback.set(synced ? 'Fondo publicado en vivo para todos los visitantes.' : msg);
+      },
+      true
+    );
+  }
+
+  protected clearCustomBackground(): void {
+    this.bgCustomUrl = '';
+    if (this.bgDraftMode() === 'custom') {
+      this.bgDraftMode.set('dark');
+    }
+    this.saveSiteBackground();
+  }
+
   protected saveCustomOption(
-    field: 'categories' | 'brands' | 'eras' | 'conditions',
+    field: 'categories' | 'brands' | 'eras' | 'conditions' | 'accessoryGroups',
     rawValue: string
   ): void {
     if (!this.auth.isAdmin()) return;
@@ -883,7 +1323,7 @@ export class AdminPageComponent implements OnInit {
   }
 
   protected removeCustomOption(
-    field: 'categories' | 'brands' | 'eras' | 'conditions',
+    field: 'categories' | 'brands' | 'eras' | 'conditions' | 'accessoryGroups',
     value: string
   ): void {
     if (!this.auth.isAdmin()) return;
@@ -977,28 +1417,29 @@ export class AdminPageComponent implements OnInit {
     this.uploadedImages.update((prev) => prev.filter((_, i) => i !== index));
   }
 
-  protected readonly standardSizes = STANDARD_SIZES;
-
   protected formatSizes(sizeLabel: string, stock: number): string {
     return formatSizesSummary(sizeLabel, stock);
   }
 
-  protected isSizeEnabled(item: ProductDetail, sz: StandardSize): boolean {
+  protected getItemAllSizes(item: ProductDetail): string[] {
+    return parseSizeOptions(item.sizeLabel, item.stock).allSizes;
+  }
+
+  protected isSizeEnabled(item: ProductDetail, sz: string): boolean {
     return parseAvailableSizes(item.sizeLabel, item.stock).includes(sz);
   }
 
-  protected toggleSizeAvailability(item: ProductDetail, sz: StandardSize, rawPrice: string): void {
+  protected toggleSizeAvailability(item: ProductDetail, sz: string, rawPrice: string): void {
     if (!this.auth.isAdmin()) return;
-    const current = parseAvailableSizes(item.sizeLabel, item.stock);
-    const exists = current.includes(sz);
-    const nextSizes: StandardSize[] = exists
-      ? current.filter((s) => s !== sz)
-      : [...current, sz];
+    const parsed = parseSizeOptions(item.sizeLabel, item.stock);
+    const exists = parsed.availableSizes.includes(sz);
+    const nextAvail = exists
+      ? parsed.availableSizes.filter((s) => s !== sz)
+      : [...parsed.availableSizes, sz];
 
-    const encoded = encodeAvailableSizes(nextSizes);
+    const encoded = encodeSizeOptions(parsed.allSizes, nextAvail);
     const priceMxn = Math.max(0, Number(rawPrice) || item.priceMxn || 0);
-    // If admin turns OFF all sizes, mark garment out-of-stock (0); if turning ON a size from 0 stock, restore stock to 1
-    const nextStock = nextSizes.length === 0 ? 0 : item.stock === 0 ? 1 : item.stock;
+    const nextStock = nextAvail.length === 0 ? 0 : item.stock === 0 ? 1 : item.stock;
 
     this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set(
@@ -1007,6 +1448,48 @@ export class AdminPageComponent implements OnInit {
         : `Activando talla ${sz} de ${item.sku} en Supabase...`
     );
 
+    this.customCatalog.setOverride(
+      item.sku,
+      { stock: nextStock, priceMxn, sizeLabel: encoded },
+      (synced, msg) => {
+        this.inventoryFeedbackIsError.set(!synced);
+        this.inventoryFeedback.set(msg);
+      }
+    );
+  }
+
+  protected applyPantsSizesToItem(item: ProductDetail, rawPrice: string): void {
+    if (!this.auth.isAdmin()) return;
+    const encoded = encodeSizeOptions(PANTS_SIZES, PANTS_SIZES);
+    const priceMxn = Math.max(0, Number(rawPrice) || item.priceMxn || 0);
+    const nextStock = item.stock === 0 ? 1 : item.stock;
+    this.inventoryFeedbackIsError.set(false);
+    this.inventoryFeedback.set(`Asignando tallas de pantalón 28–40 a ${item.sku}...`);
+    this.customCatalog.setOverride(
+      item.sku,
+      { stock: nextStock, priceMxn, sizeLabel: encoded },
+      (synced, msg) => {
+        this.inventoryFeedbackIsError.set(!synced);
+        this.inventoryFeedback.set(msg);
+      }
+    );
+  }
+
+  protected addCustomSizeToItem(item: ProductDetail, inputEl: HTMLInputElement, rawPrice: string): void {
+    if (!this.auth.isAdmin()) return;
+    const clean = normalizeSizeToken(inputEl.value);
+    if (!clean) return;
+    const parsed = parseSizeOptions(item.sizeLabel, item.stock);
+    const nextAll = parsed.allSizes.includes(clean) ? parsed.allSizes : [...parsed.allSizes, clean];
+    const nextAvail = parsed.availableSizes.includes(clean)
+      ? parsed.availableSizes
+      : [...parsed.availableSizes, clean];
+    const encoded = encodeSizeOptions(nextAll, nextAvail);
+    const priceMxn = Math.max(0, Number(rawPrice) || item.priceMxn || 0);
+    const nextStock = item.stock === 0 ? 1 : item.stock;
+    inputEl.value = '';
+    this.inventoryFeedbackIsError.set(false);
+    this.inventoryFeedback.set(`Agregando talla ${clean} a ${item.sku}...`);
     this.customCatalog.setOverride(
       item.sku,
       { stock: nextStock, priceMxn, sizeLabel: encoded },
@@ -1034,12 +1517,13 @@ export class AdminPageComponent implements OnInit {
     if (!this.auth.isAdmin()) return;
     const nextStock = currentStock === 0 ? 1 : 0;
     const priceMxn = Math.max(0, Number(rawPrice) || 0);
+    const parsed = parseSizeOptions(currentSizeLabel, 1);
     const nextSizeLabel =
       nextStock === 0
-        ? encodeAvailableSizes([])
-        : parseAvailableSizes(currentSizeLabel, 1).length > 0
-          ? currentSizeLabel
-          : encodeAvailableSizes(STANDARD_SIZES);
+        ? encodeSizeOptions(parsed.allSizes, [])
+        : parsed.availableSizes.length > 0
+          ? encodeSizeOptions(parsed.allSizes, parsed.availableSizes)
+          : encodeSizeOptions(parsed.allSizes, parsed.allSizes);
     this.inventoryFeedbackIsError.set(false);
     this.inventoryFeedback.set(
       nextStock === 0 ? `Marcando ${sku} como AGOTADO en Supabase...` : `Reactivando ${sku} en Supabase...`
@@ -1134,11 +1618,16 @@ export class AdminPageComponent implements OnInit {
     const currentOpts = this.customCatalog.adminOptions();
     const ensureOpt = (arr: string[], val: string) =>
       arr.some((x) => x.toLowerCase() === val.toLowerCase()) ? arr : [...arr, val];
+    const cleanAccGroup = this.itemKind() === 'accessory' ? sanitize(this.accessoryGroup) : '';
     const nextOpts = {
+      ...currentOpts,
       categories: ensureOpt(currentOpts.categories, cleanCatName),
       brands: ensureOpt(currentOpts.brands, cleanBrandName),
       eras: ensureOpt(currentOpts.eras, cleanEra),
-      conditions: ensureOpt(currentOpts.conditions, cleanCondition)
+      conditions: ensureOpt(currentOpts.conditions, cleanCondition),
+      accessoryGroups: cleanAccGroup
+        ? ensureOpt(currentOpts.accessoryGroups, cleanAccGroup)
+        : currentOpts.accessoryGroups
     };
     const optionsChanged = JSON.stringify(nextOpts) !== JSON.stringify(currentOpts);
 
@@ -1177,9 +1666,10 @@ export class AdminPageComponent implements OnInit {
       primaryImage: idx === 0
     }));
 
-    const chosenSizes = this.newPieceSizes();
-    const encodedSizes = encodeAvailableSizes(chosenSizes);
-    const computedStock = chosenSizes.length === 0 ? 0 : Math.max(0, Number(this.stock) || 0);
+    const allSizes = this.newPieceAllSizes();
+    const availSizes = this.newPieceAvailableSizes().filter((s) => allSizes.includes(s));
+    const encodedSizes = encodeSizeOptions(allSizes, availSizes);
+    const computedStock = availSizes.length === 0 ? 0 : Math.max(0, Number(this.stock) || 0);
 
     const newProduct: ProductDetail = {
       id: Date.now(),
@@ -1198,7 +1688,9 @@ export class AdminPageComponent implements OnInit {
       featured: true,
       category: cat,
       brand: br,
-      images
+      images,
+      itemKind: this.itemKind(),
+      accessoryGroup: cleanAccGroup || null
     };
 
     this.customCatalog.addProduct(newProduct, (synced, msg) => {
@@ -1207,19 +1699,68 @@ export class AdminPageComponent implements OnInit {
       this.feedback.set(msg);
 
       if (synced) {
-        // Only clear the form once Supabase confirms the garment is permanently stored
+        // Only clear the form once Supabase confirms the item is permanently stored
         this.sku = '';
         this.title = '';
         this.description = '';
         this.imageUrl = '';
+        this.customSizeInput = '';
         this.uploadedImages.set([]);
-        this.newPieceSizes.set([...STANDARD_SIZES]);
+        this.applyNewSizePreset(this.itemKind() === 'accessory' ? 'unitalla' : 'clothing');
 
-        // Save any newly typed custom options sequentially after the garment write succeeds
+        // Save any newly typed custom options sequentially after the item write succeeds
         if (optionsChanged) {
           this.customCatalog.saveAdminOptions(nextOpts);
         }
       }
+    });
+  }
+
+  private compressBgImage(file: File): Promise<string | null> {
+    return new Promise((resolve) => {
+      const objectUrl = URL.createObjectURL(file);
+      const cleanup = () => {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch {
+          // Ignore revoke error
+        }
+      };
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1280;
+          const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+          const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            cleanup();
+            resolve(null);
+            return;
+          }
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
+          cleanup();
+          let url = canvas.toDataURL('image/webp', 0.8);
+          if (!url.startsWith('data:image/webp') || url.length > 260_000) {
+            url = canvas.toDataURL('image/jpeg', 0.78);
+          }
+          resolve(url);
+        } catch {
+          cleanup();
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        cleanup();
+        resolve(null);
+      };
+      img.src = objectUrl;
     });
   }
 

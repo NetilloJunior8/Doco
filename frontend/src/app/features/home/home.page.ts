@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   HostListener,
+  OnInit,
   computed,
   inject,
   signal
@@ -11,14 +12,23 @@ import { ProductSummary } from '../../core/models/catalog.models';
 import { ArchiveViewService } from '../../core/services/archive-view.service';
 import { AuthService } from '../../core/services/auth.service';
 import {
-  FALLBACK_PRODUCTS,
   toProductSummary
 } from '../../core/services/catalog.fallback.data';
 import { CustomCatalogService } from '../../core/services/custom-catalog.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
-import { DocoProductCardComponent } from '../../shared/components/doco-product-card.component';
+import { DocoProductCardComponent, toGridThumbUrl } from '../../shared/components/doco-product-card.component';
+
+interface GridEntry {
+  key: string;
+  product: ProductSummary;
+  clusterKey: string | null;
+  clusterLabel: string | null;
+  clusterCount: number;
+  clusterExpanded: boolean;
+  isClusterVariant: boolean;
+}
 
 @Component({
   selector: 'doco-home-page',
@@ -114,8 +124,16 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
         [class.is-zoomed]="archiveView.isZoomedGrid()"
         [class.is-filtered]="archiveView.selectedCategory() || archiveView.selectedBrand()"
       >
-        @for (item of filteredProducts(); track item.id; let i = $index) {
-          <doco-product-card [product]="item" [priority]="i < 8" />
+        @for (entry of displayGridItems(); track entry.key; let i = $index) {
+          <doco-product-card
+            [product]="entry.product"
+            [priority]="i < 8"
+            [clusterLabel]="entry.clusterLabel"
+            [clusterCount]="entry.clusterCount"
+            [clusterExpanded]="entry.clusterExpanded"
+            [isClusterVariant]="entry.isClusterVariant"
+            (clusterToggle)="entry.clusterKey ? toggleAccessoryGroup(entry.clusterKey) : null"
+          />
         }
       </section>
 
@@ -262,6 +280,14 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
       padding: 1.5rem;
       user-select: none;
       touch-action: none;
+    }
+
+    :host-context([data-bg-mode='vapor']) .yeezy-intro,
+    :host-context([data-bg-mode='studio']) .yeezy-intro,
+    :host-context([data-bg-mode='custom']) .yeezy-intro {
+      background: var(--bg-glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
 
     .yeezy-intro.is-leaving {
@@ -706,7 +732,7 @@ import { DocoProductCardComponent } from '../../shared/components/doco-product-c
     }
   `]
 })
-export class HomePageComponent {
+export class HomePageComponent implements OnInit {
   readonly archiveView = inject(ArchiveViewService);
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
@@ -719,6 +745,24 @@ export class HomePageComponent {
   readonly rippleX = signal(0);
   readonly rippleY = signal(0);
   readonly modalOpen = signal<'care' | 'terms' | 'privacy' | null>(null);
+  readonly expandedAccessoryGroups = signal<Record<string, boolean>>({});
+
+  ngOnInit(): void {
+    // Warm top 8 grid thumbnails silently while user sees intro logo for instant reveal
+    if (typeof window !== 'undefined' && this.archiveView.isIntroOpen()) {
+      window.setTimeout(() => {
+        const top = this.allSummaries().slice(0, 8);
+        for (const item of top) {
+          const thumb = toGridThumbUrl(item.primaryImageUrl);
+          if (thumb) {
+            const img = new Image();
+            img.decoding = 'async';
+            img.src = thumb;
+          }
+        }
+      }, 180);
+    }
+  }
 
   readonly allSummaries = computed(() =>
     this.customCatalog.allEffectiveProducts().map(toProductSummary)
@@ -753,6 +797,7 @@ export class HomePageComponent {
         const catName = norm(p.categoryName);
         const era = norm(p.styleEra);
         const size = norm(p.sizeLabel);
+        const group = norm(p.accessoryGroup || '');
         return (
           title.includes(q) ||
           sku.includes(q) ||
@@ -760,12 +805,114 @@ export class HomePageComponent {
           brandName.includes(q) ||
           catName.includes(q) ||
           era.includes(q) ||
-          size === q
+          group.includes(q) ||
+          size.includes(q)
         );
       });
     }
     return list;
   });
+
+  /**
+   * Unified Yeezy archive grid: garments and accessories remain in ONE grid,
+   * while accessories sharing the same group (e.g. Cinturones, Gorras, Discos CD)
+   * collapse under their first cover piece and expand inline like YZY variants.
+   */
+  readonly displayGridItems = computed<GridEntry[]>(() => {
+    const items = this.filteredProducts();
+    const hasDirectSearch =
+      !!this.archiveView.searchQuery().trim() || !!this.archiveView.selectedBrand();
+
+    if (hasDirectSearch) {
+      return items.map((product) => ({
+        key: `${product.sku}-${product.id}`,
+        product,
+        clusterKey: null,
+        clusterLabel: null,
+        clusterCount: 0,
+        clusterExpanded: false,
+        isClusterVariant: false
+      }));
+    }
+
+    const normKey = (raw: string) =>
+      raw
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+    const groups = new Map<string, ProductSummary[]>();
+    for (const p of items) {
+      if (p.itemKind === 'accessory' && p.accessoryGroup?.trim()) {
+        const k = normKey(p.accessoryGroup);
+        const arr = groups.get(k) || [];
+        arr.push(p);
+        groups.set(k, arr);
+      }
+    }
+
+    const expanded = this.expandedAccessoryGroups();
+    const renderedGroups = new Set<string>();
+    const out: GridEntry[] = [];
+
+    for (const p of items) {
+      if (p.itemKind === 'accessory' && p.accessoryGroup?.trim()) {
+        const k = normKey(p.accessoryGroup);
+        if (renderedGroups.has(k)) continue;
+        renderedGroups.add(k);
+
+        const groupItems = groups.get(k) || [p];
+        const isExpanded = !!expanded[k];
+        const label = p.accessoryGroup.trim().toUpperCase();
+
+        out.push({
+          key: `cover-${k}-${groupItems[0].sku}`,
+          product: groupItems[0],
+          clusterKey: groupItems.length > 1 ? k : null,
+          clusterLabel: groupItems.length > 1 ? label : null,
+          clusterCount: groupItems.length,
+          clusterExpanded: isExpanded,
+          isClusterVariant: false
+        });
+
+        if (isExpanded && groupItems.length > 1) {
+          for (let idx = 1; idx < groupItems.length; idx++) {
+            const sib = groupItems[idx];
+            out.push({
+              key: `variant-${k}-${sib.sku}-${sib.id}`,
+              product: sib,
+              clusterKey: k,
+              clusterLabel: null,
+              clusterCount: 0,
+              clusterExpanded: false,
+              isClusterVariant: true
+            });
+          }
+        }
+        continue;
+      }
+
+      out.push({
+        key: `${p.sku}-${p.id}`,
+        product: p,
+        clusterKey: null,
+        clusterLabel: null,
+        clusterCount: 0,
+        clusterExpanded: false,
+        isClusterVariant: false
+      });
+    }
+
+    return out;
+  });
+
+  toggleAccessoryGroup(groupKey: string): void {
+    this.expandedAccessoryGroups.update((curr) => ({
+      ...curr,
+      [groupKey]: !curr[groupKey]
+    }));
+  }
 
   enterArchive(event?: Event): void {
     if (this.rippleActive() || this.introLeaving()) return;

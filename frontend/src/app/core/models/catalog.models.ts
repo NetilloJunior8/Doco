@@ -46,6 +46,8 @@ export interface ProductSummary {
   primaryImageUrl: string | null;
   secondaryImageUrl?: string | null;
   imagesCount?: number;
+  itemKind?: 'garment' | 'accessory';
+  accessoryGroup?: string | null;
 }
 
 export interface ProductImage {
@@ -73,6 +75,8 @@ export interface ProductDetail {
   category: Category;
   brand: Brand;
   images: ProductImage[];
+  itemKind?: 'garment' | 'accessory';
+  accessoryGroup?: string | null;
 }
 
 export interface PageResponse<T> {

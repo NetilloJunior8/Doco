@@ -1,53 +1,191 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-export type DocoTheme = 'dark' | 'light';
+export type DocoTheme = 'dark' | 'light' | 'vapor' | 'studio' | 'custom';
+
+export interface SiteBackgroundConfig {
+  defaultMode: DocoTheme;
+  customUrl: string;
+  customContrast: 'dark' | 'light';
+  overlayOpacity: number;
+}
+
+export const DEFAULT_SITE_BACKGROUND: SiteBackgroundConfig = {
+  defaultMode: 'dark',
+  customUrl: '',
+  customContrast: 'dark',
+  overlayOpacity: 0.42
+};
 
 const THEME_STORAGE_KEY = 'doco_theme_v1';
+const BG_MODE_STORAGE_KEY = 'doco_bg_mode_v1';
+const BG_USER_OVERRIDE_KEY = 'doco_bg_user_override_v1';
+const BG_CONFIG_CACHE_KEY = 'doco_bg_config_v1';
+
+const VALID_MODES = new Set<DocoTheme>(['dark', 'light', 'vapor', 'studio', 'custom']);
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  private readonly themeSignal = signal<DocoTheme>(this.loadInitialTheme());
+  private readonly siteConfigSignal = signal<SiteBackgroundConfig>(this.loadCachedConfig());
+  private readonly themeSignal = signal<DocoTheme>(this.loadInitialMode());
 
   readonly theme = this.themeSignal.asReadonly();
-  readonly isLight = computed(() => this.themeSignal() === 'light');
+  readonly siteBackground = this.siteConfigSignal.asReadonly();
+  readonly hasCustomBackground = computed(() => !!this.siteConfigSignal().customUrl.trim());
+
+  readonly isLight = computed(() => {
+    const mode = this.themeSignal();
+    if (mode === 'light' || mode === 'studio') return true;
+    if (mode === 'custom') return this.siteConfigSignal().customContrast === 'light';
+    return false;
+  });
+
+  readonly modeLabel = computed(() => {
+    const mode = this.themeSignal();
+    switch (mode) {
+      case 'light':
+        return 'WHITE';
+      case 'vapor':
+        return 'HUMO';
+      case 'studio':
+        return 'ESTUDIO';
+      case 'custom':
+        return 'FONDO';
+      default:
+        return 'DARK';
+    }
+  });
 
   constructor() {
-    this.applyThemeToDom(this.themeSignal());
+    const mode = this.themeSignal();
+    if (mode === 'custom' && !this.hasCustomBackground()) {
+      this.themeSignal.set('dark');
+    }
+    this.applyThemeToDom(this.themeSignal(), false);
   }
 
   toggle(): void {
-    const next: DocoTheme = this.themeSignal() === 'dark' ? 'light' : 'dark';
-    this.applyThemeToDom(next);
-    this.themeSignal.set(next);
+    const next: DocoTheme = this.isLight() ? 'dark' : 'light';
+    this.selectBackground(next);
   }
 
   setTheme(mode: DocoTheme): void {
-    this.applyThemeToDom(mode);
-    this.themeSignal.set(mode);
+    this.selectBackground(mode);
   }
 
-  private applyThemeToDom(current: DocoTheme): void {
-    document.documentElement.setAttribute('data-theme', current);
+  selectBackground(mode: DocoTheme): void {
+    const safeMode: DocoTheme =
+      mode === 'custom' && !this.hasCustomBackground() ? 'dark' : VALID_MODES.has(mode) ? mode : 'dark';
+    this.themeSignal.set(safeMode);
+    this.applyThemeToDom(safeMode, true);
+  }
+
+  applySiteBackgroundConfig(cfg?: Partial<SiteBackgroundConfig> | null, forcePreview = false): void {
+    const clean = this.normalizeConfig(cfg);
+    this.siteConfigSignal.set(clean);
+    try {
+      localStorage.setItem(BG_CONFIG_CACHE_KEY, JSON.stringify(clean));
+    } catch {
+      // Ignore storage quota restrictions for large data URLs
+    }
+
+    const userOverrode = this.hasUserOverride();
+    if (forcePreview || !userOverrode) {
+      const target: DocoTheme =
+        clean.defaultMode === 'custom' && !clean.customUrl.trim() ? 'dark' : clean.defaultMode;
+      this.themeSignal.set(target);
+      this.applyThemeToDom(target, false);
+    } else if (this.themeSignal() === 'custom' && !clean.customUrl.trim()) {
+      this.themeSignal.set('dark');
+      this.applyThemeToDom('dark', false);
+    } else {
+      // Refresh contrast attribute in case customContrast changed
+      this.applyThemeToDom(this.themeSignal(), false);
+    }
+  }
+
+  private normalizeConfig(cfg?: Partial<SiteBackgroundConfig> | null): SiteBackgroundConfig {
+    const mode = VALID_MODES.has(cfg?.defaultMode as DocoTheme)
+      ? (cfg!.defaultMode as DocoTheme)
+      : DEFAULT_SITE_BACKGROUND.defaultMode;
+    const rawUrl = typeof cfg?.customUrl === 'string' ? cfg.customUrl.trim() : '';
+    const safeUrl =
+      rawUrl.startsWith('https://') ||
+      rawUrl.startsWith('http://') ||
+      rawUrl.startsWith('data:image/') ||
+      rawUrl.startsWith('/assets/')
+        ? rawUrl
+        : '';
+    const contrast: 'dark' | 'light' = cfg?.customContrast === 'light' ? 'light' : 'dark';
+    const rawOpacity = Number(cfg?.overlayOpacity);
+    const overlayOpacity = Number.isFinite(rawOpacity)
+      ? Math.max(0, Math.min(0.8, rawOpacity))
+      : DEFAULT_SITE_BACKGROUND.overlayOpacity;
+
+    return {
+      defaultMode: mode,
+      customUrl: safeUrl,
+      customContrast: contrast,
+      overlayOpacity
+    };
+  }
+
+  private applyThemeToDom(mode: DocoTheme, isUserChoice: boolean): void {
+    const isLightContrast =
+      mode === 'light' ||
+      mode === 'studio' ||
+      (mode === 'custom' && this.siteConfigSignal().customContrast === 'light');
+    const dataTheme = isLightContrast ? 'light' : 'dark';
+
+    document.documentElement.setAttribute('data-theme', dataTheme);
+    document.documentElement.setAttribute('data-bg-mode', mode);
+
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', current === 'light' ? '#ffffff' : '#000000');
+      metaTheme.setAttribute('content', dataTheme === 'light' ? '#ffffff' : '#000000');
     }
+
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, current);
+      localStorage.setItem(THEME_STORAGE_KEY, dataTheme);
+      localStorage.setItem(BG_MODE_STORAGE_KEY, mode);
+      if (isUserChoice) {
+        localStorage.setItem(BG_USER_OVERRIDE_KEY, '1');
+      }
     } catch {
       // Ignore storage restrictions
     }
   }
 
-  private loadInitialTheme(): DocoTheme {
+  private hasUserOverride(): boolean {
     try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark') {
-        return saved;
+      return localStorage.getItem(BG_USER_OVERRIDE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  private loadInitialMode(): DocoTheme {
+    try {
+      const savedMode = localStorage.getItem(BG_MODE_STORAGE_KEY) as DocoTheme | null;
+      if (savedMode && VALID_MODES.has(savedMode)) {
+        return savedMode;
+      }
+      const savedLegacy = localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedLegacy === 'light' || savedLegacy === 'dark') {
+        return savedLegacy;
       }
     } catch {
       // Ignore storage errors
     }
-    return 'dark';
+    return this.siteConfigSignal().defaultMode;
+  }
+
+  private loadCachedConfig(): SiteBackgroundConfig {
+    try {
+      const raw = localStorage.getItem(BG_CONFIG_CACHE_KEY);
+      if (!raw) return { ...DEFAULT_SITE_BACKGROUND };
+      return this.normalizeConfig(JSON.parse(raw) as Partial<SiteBackgroundConfig>);
+    } catch {
+      return { ...DEFAULT_SITE_BACKGROUND };
+    }
   }
 }

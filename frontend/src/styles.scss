@@ -47,6 +47,24 @@
   --grain-opacity: 0.012;
 }
 
+/* Ambient & custom GIF/Image background modes keep body transparent over fixed GPU stage */
+html[data-bg-mode='vapor'],
+html[data-bg-mode='studio'],
+html[data-bg-mode='custom'] {
+  --bg-glass: rgba(0, 0, 0, 0.72);
+}
+
+html[data-bg-mode='studio'],
+html[data-bg-mode='custom'][data-theme='light'] {
+  --bg-glass: rgba(255, 255, 255, 0.78);
+}
+
+html[data-bg-mode='vapor'] body,
+html[data-bg-mode='studio'] body,
+html[data-bg-mode='custom'] body {
+  background-color: transparent;
+}
+
 :root {
   --font-display: 'Syne', sans-serif;
   --font-sans: 'Space Grotesk', sans-serif;

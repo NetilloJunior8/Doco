@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ArchiveViewService } from '../../core/services/archive-view.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CartService } from '../../core/services/cart.service';
 import { FALLBACK_BRANDS, FALLBACK_CATEGORIES } from '../../core/services/catalog.fallback.data';
 import { CustomCatalogService } from '../../core/services/custom-catalog.service';
 import { SoundFxService } from '../../core/services/sound-fx.service';
-import { ThemeService } from '../../core/services/theme.service';
+import { DocoTheme, ThemeService } from '../../core/services/theme.service';
 
 @Component({
   selector: 'doco-navbar',
@@ -65,18 +65,68 @@ import { ThemeService } from '../../core/services/theme.service';
           </a>
         </div>
 
-        <!-- TOP RIGHT: THEME TOGGLE & SHOPPING BAG ICON -->
+        <!-- TOP RIGHT: BACKGROUND PICKER & SHOPPING BAG ICON -->
         <div class="yeezy-nav__right font-mono">
-          <!-- Theme Toggle -->
-          <button
-            type="button"
-            class="yeezy-theme-btn"
-            (click)="toggleTheme()"
-            aria-label="Cambiar tema de color"
-            title="Alternar blanco y negro"
-          >
-            {{ theme.isLight() ? 'DARK' : 'WHITE' }}
-          </button>
+          <!-- Background / Theme Switcher -->
+          <div class="bg-picker-wrap">
+            <button
+              type="button"
+              class="yeezy-theme-btn"
+              [class.is-active]="bgMenuOpen()"
+              (click)="toggleBgMenu($event)"
+              aria-label="Cambiar fondo o tema de color"
+              title="Cambiar fondo"
+            >
+              {{ theme.modeLabel() }}
+            </button>
+
+            @if (bgMenuOpen()) {
+              <div class="bg-popover" role="menu" aria-label="Seleccionar fondo">
+                <button
+                  type="button"
+                  class="bg-opt"
+                  [class.is-active]="theme.theme() === 'dark'"
+                  (click)="pickBg('dark')"
+                >
+                  NEGRO (DARK)
+                </button>
+                <button
+                  type="button"
+                  class="bg-opt"
+                  [class.is-active]="theme.theme() === 'light'"
+                  (click)="pickBg('light')"
+                >
+                  BLANCO (WHITE)
+                </button>
+                <button
+                  type="button"
+                  class="bg-opt"
+                  [class.is-active]="theme.theme() === 'vapor'"
+                  (click)="pickBg('vapor')"
+                >
+                  HUMO ANIMADO
+                </button>
+                <button
+                  type="button"
+                  class="bg-opt"
+                  [class.is-active]="theme.theme() === 'studio'"
+                  (click)="pickBg('studio')"
+                >
+                  ESTUDIO CLARO
+                </button>
+                @if (theme.hasCustomBackground()) {
+                  <button
+                    type="button"
+                    class="bg-opt"
+                    [class.is-active]="theme.theme() === 'custom'"
+                    (click)="pickBg('custom')"
+                  >
+                    FONDO THEDOCOO
+                  </button>
+                }
+              </div>
+            }
+          </div>
 
           <!-- Minimal Yeezy Shopping Bag Icon -->
           <button
@@ -194,6 +244,14 @@ import { ThemeService } from '../../core/services/theme.service';
       width: 100%;
       max-width: 100vw;
       box-sizing: border-box;
+    }
+
+    :host-context([data-bg-mode='vapor']) .yeezy-nav,
+    :host-context([data-bg-mode='studio']) .yeezy-nav,
+    :host-context([data-bg-mode='custom']) .yeezy-nav {
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
 
     .yeezy-nav__inner {
@@ -325,6 +383,12 @@ import { ThemeService } from '../../core/services/theme.service';
       text-transform: uppercase;
     }
 
+    .bg-picker-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
     .yeezy-theme-btn {
       background: transparent;
       border: none;
@@ -337,8 +401,51 @@ import { ThemeService } from '../../core/services/theme.service';
       transition: opacity 0.15s ease;
     }
 
-    .yeezy-theme-btn:hover {
+    .yeezy-theme-btn:hover,
+    .yeezy-theme-btn.is-active {
       opacity: 0.7;
+    }
+
+    .bg-popover {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      min-width: 158px;
+      background: var(--bg-void);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      z-index: 1200;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    }
+
+    .bg-opt {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-align: left;
+      padding: 0.6rem 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .bg-opt:last-child {
+      border-bottom: none;
+    }
+
+    .bg-opt:hover {
+      color: var(--text-bone);
+      background: var(--accent-crimson-soft);
+    }
+
+    .bg-opt.is-active {
+      color: var(--bg-void);
+      background: var(--text-bone);
+      font-weight: 700;
     }
 
     .yeezy-bag-btn {
@@ -515,6 +622,7 @@ export class DocoNavbarComponent {
   readonly auth = inject(AuthService);
   private readonly customCatalog = inject(CustomCatalogService);
   private readonly soundFx = inject(SoundFxService);
+  readonly bgMenuOpen = signal(false);
 
   readonly categories = computed(() => {
     const map = new Map<string, { name: string; slug: string }>();
@@ -552,18 +660,27 @@ export class DocoNavbarComponent {
     this.archiveView.toggleFilters();
   }
 
-  toggleTheme(): void {
+  toggleBgMenu(e: Event): void {
+    e.stopPropagation();
     this.soundFx.playClick();
-    this.theme.toggle();
+    this.bgMenuOpen.update((v) => !v);
+  }
+
+  pickBg(mode: DocoTheme): void {
+    this.soundFx.playClick();
+    this.theme.selectBackground(mode);
+    this.bgMenuOpen.set(false);
   }
 
   openCart(): void {
     this.soundFx.playClick();
+    this.bgMenuOpen.set(false);
     this.cart.openDrawer();
   }
 
   onLogoClick(e: Event): void {
     this.soundFx.playClick();
+    this.bgMenuOpen.set(false);
     if (typeof window !== 'undefined' && window.scrollY === 0) {
       this.archiveView.openIntro();
     } else if (typeof window !== 'undefined') {
@@ -571,8 +688,16 @@ export class DocoNavbarComponent {
     }
   }
 
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    if (this.bgMenuOpen()) {
+      this.bgMenuOpen.set(false);
+    }
+  }
+
   @HostListener('window:keydown.escape')
   onEscapeKey(): void {
+    this.bgMenuOpen.set(false);
     if (this.archiveView.isFilterOpen()) {
       this.archiveView.closeFilters();
     }

@@ -1122,7 +1122,9 @@ export function toProductSummary(p: ProductDetail): ProductSummary {
     brandSlug: p.brand.slug,
     primaryImageUrl: primaryImg ? primaryImg.imageUrl : '',
     secondaryImageUrl: secondaryImg ? secondaryImg.imageUrl : undefined,
-    imagesCount: p.images.length
+    imagesCount: p.images.length,
+    itemKind: p.itemKind,
+    accessoryGroup: p.accessoryGroup ?? null
   };
 }
 
