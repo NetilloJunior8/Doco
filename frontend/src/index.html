@@ -34,14 +34,17 @@
   <style>
     html, body { margin: 0; padding: 0; background: #000; color: #fff; }
     html[data-theme='light'], html[data-theme='light'] body { background: #fff; color: #000; }
+    html[data-bg-mode='vapor'], html[data-bg-mode='vapor'] body { background: #090a0f; color: #fff; }
+    html[data-bg-mode='studio'], html[data-bg-mode='studio'] body { background: #eaecf0; color: #000; }
+    html[data-bg-mode='custom'][data-theme='dark'], html[data-bg-mode='custom'][data-theme='dark'] body { background: #050507; color: #fff; }
+    html[data-bg-mode='custom'][data-theme='light'], html[data-bg-mode='custom'][data-theme='light'] body { background: #f4f4f6; color: #000; }
     .boot-splash {
       position: fixed; inset: 0; z-index: 100000;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 1.5rem; padding: 1.5rem; box-sizing: border-box;
-      background: #000; color: #fff; text-align: center;
+      background: inherit; color: inherit; text-align: center;
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-    html[data-theme='light'] .boot-splash { background: #fff; color: #000; }
     .boot-logo { width: 100%; max-width: 240px; height: auto; display: block; padding: 1.25rem; box-sizing: content-box; }
     .boot-logo--light-bg { display: none; }
     html[data-theme='light'] .boot-logo--dark-bg { display: none; }
@@ -54,8 +57,8 @@
 <body>
   <doco-root>
     <div class="boot-splash" aria-hidden="true">
-      <img src="/assets/brand/doco-logo-light.png" alt="Thedocoo" class="boot-logo boot-logo--dark-bg" fetchpriority="high" />
-      <img src="/assets/brand/doco-logo-dark.png" alt="Thedocoo" class="boot-logo boot-logo--light-bg" fetchpriority="high" />
+      <img src="/assets/brand/doco-logo-light.png" alt="Thedocoo" class="boot-logo boot-logo--dark-bg" fetchpriority="high" decoding="sync" />
+      <img src="/assets/brand/doco-logo-dark.png" alt="Thedocoo" class="boot-logo boot-logo--light-bg" fetchpriority="high" decoding="sync" />
       <div class="boot-tag">DECADES OF COOL</div>
       <div class="boot-hint">PRESIONA EL LOGO PARA INGRESAR</div>
     </div>

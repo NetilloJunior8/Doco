@@ -20,6 +20,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
+      // Let Supabase services handle JWT auto-refresh and real HttpErrorResponse status codes directly
+      if (req.url.includes('supabase.co')) {
+        return throwError(() => err);
+      }
       if (err.status === 401 && !req.url.includes('/auth/')) {
         inject(AuthService).logout();
       }

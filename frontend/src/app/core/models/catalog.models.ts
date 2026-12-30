@@ -77,6 +77,7 @@ export interface ProductDetail {
   images: ProductImage[];
   itemKind?: 'garment' | 'accessory';
   accessoryGroup?: string | null;
+  gridThumbUrl?: string | null;
 }
 
 export interface PageResponse<T> {

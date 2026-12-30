@@ -97,9 +97,19 @@ interface GridEntry {
             }
 
             <img
-              [src]="theme.isLight() ? '/assets/brand/doco-logo-dark.png' : '/assets/brand/doco-logo-light.png'"
+              src="/assets/brand/doco-logo-light.png"
               alt="Thedocoo"
-              class="intro-logo-img"
+              class="intro-logo-img intro-logo-img--for-dark"
+              decoding="sync"
+              fetchpriority="high"
+              draggable="false"
+            />
+            <img
+              src="/assets/brand/doco-logo-dark.png"
+              alt="Thedocoo"
+              class="intro-logo-img intro-logo-img--for-light"
+              decoding="sync"
+              fetchpriority="high"
               draggable="false"
             />
           </div>
@@ -283,11 +293,13 @@ interface GridEntry {
     }
 
     :host-context([data-bg-mode='vapor']) .yeezy-intro,
-    :host-context([data-bg-mode='studio']) .yeezy-intro,
     :host-context([data-bg-mode='custom']) .yeezy-intro {
-      background: var(--bg-glass);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(9, 10, 15, 0.22);
+    }
+
+    :host-context([data-bg-mode='studio']) .yeezy-intro,
+    :host-context([data-bg-mode='custom'][data-theme='light']) .yeezy-intro {
+      background: rgba(240, 242, 246, 0.22);
     }
 
     .yeezy-intro.is-leaving {
@@ -433,6 +445,18 @@ interface GridEntry {
       max-width: 240px;
       height: auto;
       object-fit: contain;
+      display: block;
+    }
+
+    .intro-logo-img--for-light {
+      display: none;
+    }
+
+    :host-context([data-theme='light']) .intro-logo-img--for-dark {
+      display: none;
+    }
+
+    :host-context([data-theme='light']) .intro-logo-img--for-light {
       display: block;
     }
 

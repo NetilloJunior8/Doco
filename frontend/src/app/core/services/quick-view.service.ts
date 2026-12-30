@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { ProductDetail, ProductSummary } from '../models/catalog.models';
 import { getFallbackProductBySlug } from './catalog.fallback.data';
 import { CustomCatalogService } from './custom-catalog.service';
@@ -16,9 +17,17 @@ export class QuickViewService {
   // Backward-compatibility signal
   readonly product = this.summary;
 
+  private detailSub: Subscription | null = null;
+
   open(product: ProductSummary | ProductDetail): void {
+    this.detailSub?.unsubscribe();
+    this.detailSub = null;
+
+    let targetSku = '';
+
     if ('images' in product && Array.isArray((product as ProductDetail).images)) {
       const fullDetail = product as ProductDetail;
+      targetSku = fullDetail.sku;
       this.detail.set(fullDetail);
       this.summary.set({
         id: fullDetail.id,
@@ -39,20 +48,39 @@ export class QuickViewService {
         brandSlug: fullDetail.brand.slug,
         primaryImageUrl: fullDetail.images[0]?.imageUrl ?? null,
         secondaryImageUrl: fullDetail.images[1]?.imageUrl ?? null,
-        imagesCount: fullDetail.images.length
+        imagesCount: fullDetail.images.length,
+        itemKind: fullDetail.itemKind,
+        accessoryGroup: fullDetail.accessoryGroup ?? null
       });
     } else {
       const sum = product as ProductSummary;
+      targetSku = sum.sku;
       this.summary.set(sum);
       const found =
         this.customCatalog.findBySlug(sum.slug) || getFallbackProductBySlug(sum.slug);
       this.detail.set(found || null);
     }
+
     this.isOpen.set(true);
     this.soundFx.playVault();
+
+    // Hydrate full multi-image detail on-demand for custom garments loaded via lightweight projection
+    const currentDetail = this.detail();
+    if (
+      targetSku &&
+      (!currentDetail || (!currentDetail.description && currentDetail.images.length <= 1))
+    ) {
+      this.detailSub = this.customCatalog.loadFullProductDetail(targetSku).subscribe((full) => {
+        if (full && this.isOpen() && this.summary()?.sku === targetSku) {
+          this.detail.set(full);
+        }
+      });
+    }
   }
 
   close(): void {
+    this.detailSub?.unsubscribe();
+    this.detailSub = null;
     this.isOpen.set(false);
     this.summary.set(null);
     this.detail.set(null);

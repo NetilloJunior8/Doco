@@ -47,22 +47,41 @@
   --grain-opacity: 0.012;
 }
 
-/* Ambient & custom GIF/Image background modes keep body transparent over fixed GPU stage */
-html[data-bg-mode='vapor'],
-html[data-bg-mode='studio'],
+/* Solid matching base colors behind fixed GPU background stage prevent iOS Safari white flash & overscroll bleed */
+html[data-bg-mode='vapor'] {
+  --bg-glass: rgba(9, 10, 15, 0.56);
+}
+
+html[data-bg-mode='studio'] {
+  --bg-glass: rgba(234, 236, 240, 0.62);
+}
+
 html[data-bg-mode='custom'] {
-  --bg-glass: rgba(0, 0, 0, 0.72);
+  --bg-glass: rgba(5, 5, 7, 0.62);
+}
+
+html[data-bg-mode='custom'][data-theme='light'] {
+  --bg-glass: rgba(244, 244, 246, 0.68);
+}
+
+html[data-bg-mode='vapor'],
+html[data-bg-mode='vapor'] body {
+  background-color: #090a0f;
 }
 
 html[data-bg-mode='studio'],
-html[data-bg-mode='custom'][data-theme='light'] {
-  --bg-glass: rgba(255, 255, 255, 0.78);
+html[data-bg-mode='studio'] body {
+  background-color: #eaecf0;
 }
 
-html[data-bg-mode='vapor'] body,
-html[data-bg-mode='studio'] body,
-html[data-bg-mode='custom'] body {
-  background-color: transparent;
+html[data-bg-mode='custom'][data-theme='dark'],
+html[data-bg-mode='custom'][data-theme='dark'] body {
+  background-color: #050507;
+}
+
+html[data-bg-mode='custom'][data-theme='light'],
+html[data-bg-mode='custom'][data-theme='light'] body {
+  background-color: #f4f4f6;
 }
 
 :root {

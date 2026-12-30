@@ -121,8 +121,6 @@ export function toGridThumbUrl(url?: string | null): string {
       padding: clamp(0.5rem, 1.5vw, 1.25rem) 0.5rem;
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
-      content-visibility: auto;
-      contain-intrinsic-size: auto 210px;
       contain: layout style;
       transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.4, 1);
     }

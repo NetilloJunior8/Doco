@@ -20,6 +20,7 @@ const THEME_STORAGE_KEY = 'doco_theme_v1';
 const BG_MODE_STORAGE_KEY = 'doco_bg_mode_v1';
 const BG_USER_OVERRIDE_KEY = 'doco_bg_user_override_v1';
 const BG_CONFIG_CACHE_KEY = 'doco_bg_config_v1';
+const BG_DEFAULT_HASH_KEY = 'doco_bg_default_hash_v1';
 
 const VALID_MODES = new Set<DocoTheme>(['dark', 'light', 'vapor', 'studio', 'custom']);
 
@@ -81,15 +82,32 @@ export class ThemeService {
 
   applySiteBackgroundConfig(cfg?: Partial<SiteBackgroundConfig> | null, forcePreview = false): void {
     const clean = this.normalizeConfig(cfg);
+    const nextJson = JSON.stringify(clean);
+    const prevJson = JSON.stringify(this.siteConfigSignal());
+
+    if (!forcePreview && nextJson === prevJson) {
+      return;
+    }
+
+    const defaultHash = `${clean.defaultMode}|${clean.customContrast}|${clean.overlayOpacity}|${clean.customUrl.length}`;
+    let prevHash = '';
+    try {
+      prevHash = localStorage.getItem(BG_DEFAULT_HASH_KEY) || '';
+    } catch {
+      // Ignore storage errors
+    }
+
     this.siteConfigSignal.set(clean);
     try {
-      localStorage.setItem(BG_CONFIG_CACHE_KEY, JSON.stringify(clean));
+      localStorage.setItem(BG_CONFIG_CACHE_KEY, nextJson);
+      localStorage.setItem(BG_DEFAULT_HASH_KEY, defaultHash);
     } catch {
       // Ignore storage quota restrictions for large data URLs
     }
 
     const userOverrode = this.hasUserOverride();
-    if (forcePreview || !userOverrode) {
+    const adminChangedDefault = !!prevHash && prevHash !== defaultHash;
+    if (forcePreview || !userOverrode || adminChangedDefault) {
       const target: DocoTheme =
         clean.defaultMode === 'custom' && !clean.customUrl.trim() ? 'dark' : clean.defaultMode;
       this.themeSignal.set(target);
@@ -108,11 +126,12 @@ export class ThemeService {
       ? (cfg!.defaultMode as DocoTheme)
       : DEFAULT_SITE_BACKGROUND.defaultMode;
     const rawUrl = typeof cfg?.customUrl === 'string' ? cfg.customUrl.trim() : '';
+    const lowerUrl = rawUrl.toLowerCase();
     const safeUrl =
-      rawUrl.startsWith('https://') ||
-      rawUrl.startsWith('http://') ||
-      rawUrl.startsWith('data:image/') ||
-      rawUrl.startsWith('/assets/')
+      (rawUrl.startsWith('https://') ||
+        rawUrl.startsWith('http://') ||
+        (lowerUrl.startsWith('data:image/') && !lowerUrl.startsWith('data:image/svg')) ||
+        rawUrl.startsWith('/assets/'))
         ? rawUrl
         : '';
     const contrast: 'dark' | 'light' = cfg?.customContrast === 'light' ? 'light' : 'dark';

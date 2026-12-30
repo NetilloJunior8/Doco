@@ -1,8 +1,9 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, retry, switchMap, throwError, timeout } from 'rxjs';
+import { Observable, catchError, map, of, retry, switchMap, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ProductDetail } from '../models/catalog.models';
+import { GarmentCondition, ProductDetail, StyleEra } from '../models/catalog.models';
+import { idbGet, idbSet } from '../utils/catalog-idb';
 import { AuthService } from './auth.service';
 import { FALLBACK_PRODUCTS } from './catalog.fallback.data';
 import { DEFAULT_SITE_BACKGROUND, SiteBackgroundConfig, ThemeService } from './theme.service';
@@ -73,6 +74,48 @@ interface SupabaseCustomRow {
   updated_at?: string;
 }
 
+interface SupabaseSummaryRow {
+  sku: string;
+  hidden: boolean;
+  updated_at?: string;
+  id?: string | number | null;
+  title?: string | null;
+  slug?: string | null;
+  priceMxn?: string | number | null;
+  stock?: string | number | null;
+  sizeLabel?: string | null;
+  styleEra?: string | null;
+  conditionGrade?: string | null;
+  itemKind?: string | null;
+  accessoryGroup?: string | null;
+  catName?: string | null;
+  catSlug?: string | null;
+  brandName?: string | null;
+  brandSlug?: string | null;
+  gridThumbUrl?: string | null;
+  frontImg?: string | null;
+}
+
+const IDB_SUMMARIES_KEY = 'custom_summaries_v1';
+const PROJECTION_FIELDS =
+  'sku,hidden,updated_at,' +
+  'id:custom_product_json->>id,' +
+  'title:custom_product_json->>title,' +
+  'slug:custom_product_json->>slug,' +
+  'priceMxn:custom_product_json->>priceMxn,' +
+  'stock:custom_product_json->>stock,' +
+  'sizeLabel:custom_product_json->>sizeLabel,' +
+  'styleEra:custom_product_json->>styleEra,' +
+  'conditionGrade:custom_product_json->>conditionGrade,' +
+  'itemKind:custom_product_json->>itemKind,' +
+  'accessoryGroup:custom_product_json->>accessoryGroup,' +
+  'catName:custom_product_json->category->>name,' +
+  'catSlug:custom_product_json->category->>slug,' +
+  'brandName:custom_product_json->brand->>name,' +
+  'brandSlug:custom_product_json->brand->>slug,' +
+  'gridThumbUrl:custom_product_json->>gridThumbUrl,' +
+  'frontImg:custom_product_json->images->0->>imageUrl';
+
 /**
  * Real-time catalog synchronization backed directly by Supabase PostgreSQL + RLS.
  * Uses 2-tier delta sync (tiny ~2 KB metadata polls + on-demand custom garment fetch)
@@ -110,14 +153,28 @@ export class CustomCatalogService {
   private lastCustomTriggerSignature = '';
   private hasLoadedCustomPayloads = false;
   private pendingWrites = 0;
+  private readonly fullDetailCache = new Map<string, ProductDetail>();
 
   constructor() {
     const initialOpts = this.adminOptions();
     if (initialOpts.siteBackground) {
       this.theme.applySiteBackgroundConfig(initialOpts.siteBackground);
     }
+    this.hydrateFromIdb();
     this.syncFromServer(true);
     this.setupLiveSyncListeners();
+  }
+
+  private hydrateFromIdb(): void {
+    void idbGet<ProductDetail[]>(IDB_SUMMARIES_KEY).then((cached) => {
+      if (Array.isArray(cached) && cached.length > 0 && !this.hasLoadedCustomPayloads && this.customProducts().length === 0) {
+        this.customProducts.set(cached);
+      }
+    });
+  }
+
+  private persistSummariesIdb(list: ProductDetail[]): void {
+    void idbSet(IDB_SUMMARIES_KEY, list);
   }
 
   syncFromServer(forceFullCustom = false): void {
@@ -217,38 +274,18 @@ export class CustomCatalogService {
   }
 
   private fetchCustomPayloads(): void {
-    const customUrl = `${this.tableUrl}?select=sku,hidden,custom_product_json,updated_at&custom_product_json=not.is.null&order=updated_at.desc`;
     const headers = this.readHeaders();
 
+    // Query A: Tiny ~1 KB admin options & site background config
+    const optsUrl = `${this.tableUrl}?sku=eq.${ADMIN_OPTIONS_SKU}&select=custom_product_json&limit=1`;
     this.http
-      .get<SupabaseCustomRow[]>(customUrl, { headers })
-      .pipe(timeout(30000), retry({ count: 1, delay: 1500 }))
+      .get<{ custom_product_json: unknown }[]>(optsUrl, { headers })
+      .pipe(timeout(12000), retry({ count: 1, delay: 800 }))
       .subscribe({
         next: (rows) => {
-          if (!Array.isArray(rows) || this.pendingWrites > 0) return;
-
-          const serverCustom: ProductDetail[] = [];
-          let serverOptions: AdminCatalogOptions | null = null;
-
-          for (const row of rows) {
-            const sku = (row?.sku || '').trim();
-            if (!sku || !row.custom_product_json) continue;
-            if (sku === ADMIN_OPTIONS_SKU) {
-              if (typeof row.custom_product_json === 'object') {
-                serverOptions = this.normalizeOptions(row.custom_product_json as Partial<AdminCatalogOptions>);
-              }
-              continue;
-            }
-            if (!row.hidden) {
-              serverCustom.push(row.custom_product_json as ProductDetail);
-            }
-          }
-
-          this.hasLoadedCustomPayloads = true;
-          this.customProducts.set(serverCustom);
-          this.saveToStorage(serverCustom);
-
-          if (serverOptions) {
+          const raw = rows?.[0]?.custom_product_json;
+          if (raw && typeof raw === 'object') {
+            const serverOptions = this.normalizeOptions(raw as Partial<AdminCatalogOptions>);
             this.adminOptions.set(serverOptions);
             this.saveAdminOptionsLocal(serverOptions);
             if (serverOptions.siteBackground) {
@@ -257,9 +294,146 @@ export class CustomCatalogService {
           }
         },
         error: () => {
-          // Keep locally cached custom products if payload download transiently fails
+          // Keep cached options
         }
       });
+
+    // Query B: Fast batch 1 (12 newest custom items, lightweight JSONB projection only!)
+    const baseFilter = `hidden=eq.false&custom_product_json=not.is.null&sku=neq.${ADMIN_OPTIONS_SKU}&order=updated_at.desc`;
+    const batch1Url = `${this.tableUrl}?select=${PROJECTION_FIELDS}&${baseFilter}&limit=12`;
+
+    this.http
+      .get<SupabaseSummaryRow[]>(batch1Url, { headers })
+      .pipe(timeout(20000), retry({ count: 1, delay: 1000 }))
+      .subscribe({
+        next: (rows1) => {
+          if (!Array.isArray(rows1) || this.pendingWrites > 0) return;
+          const mapped1 = rows1
+            .map((r) => this.mapSummaryRow(r))
+            .filter((p): p is ProductDetail => !!p);
+
+          this.hasLoadedCustomPayloads = true;
+          const existingRest = this.customProducts().filter(
+            (p) => !mapped1.some((m) => m.sku === p.sku)
+          );
+          const merged1 = [...mapped1, ...existingRest];
+          this.customProducts.set(merged1);
+          this.persistSummariesIdb(merged1);
+
+          // Query C: Background batch 2 (remaining custom items if there are more than 12)
+          if (rows1.length >= 12) {
+            const batch2Url = `${this.tableUrl}?select=${PROJECTION_FIELDS}&${baseFilter}&offset=12&limit=100`;
+            this.http
+              .get<SupabaseSummaryRow[]>(batch2Url, { headers })
+              .pipe(timeout(25000))
+              .subscribe({
+                next: (rows2) => {
+                  if (!Array.isArray(rows2) || this.pendingWrites > 0) return;
+                  const mapped2 = rows2
+                    .map((r) => this.mapSummaryRow(r))
+                    .filter((p): p is ProductDetail => !!p);
+                  const allMap = new Map<string, ProductDetail>();
+                  for (const item of mapped1) allMap.set(item.sku, item);
+                  for (const item of mapped2) {
+                    if (!allMap.has(item.sku)) allMap.set(item.sku, item);
+                  }
+                  const finalAll = Array.from(allMap.values());
+                  this.customProducts.set(finalAll);
+                  this.persistSummariesIdb(finalAll);
+                },
+                error: () => {
+                  // Keep batch 1 + cached items
+                }
+              });
+          } else {
+            this.customProducts.set(mapped1);
+            this.persistSummariesIdb(mapped1);
+          }
+        },
+        error: () => {
+          // Keep IndexedDB cached items if network transiently drops
+        }
+      });
+  }
+
+  private mapSummaryRow(row: SupabaseSummaryRow): ProductDetail | null {
+    const sku = (row?.sku || '').trim();
+    if (!sku) return null;
+    const frontUrl = row.gridThumbUrl || row.frontImg || '';
+    const title = (row.title || sku).trim();
+    const catName = (row.catName || 'Catálogo').trim();
+    const catSlug = (row.catSlug || 'catalogo').trim();
+    const brandName = (row.brandName || 'Thedocoo').trim();
+    const brandSlug = (row.brandSlug || 'thedocoo').trim();
+    return {
+      id: Number(row.id) || Date.now(),
+      sku,
+      title,
+      slug: (row.slug || sku.toLowerCase()).trim(),
+      description: '',
+      priceMxn: Number(row.priceMxn) || 0,
+      compareAtPriceMxn: null,
+      sizeLabel: (row.sizeLabel || 'M').trim(),
+      measurements: null,
+      styleEra: ((row.styleEra || 'ARCHIVE') as StyleEra),
+      conditionGrade: ((row.conditionGrade || 'MINT_9_10') as GarmentCondition),
+      stock: Number(row.stock ?? 1),
+      dropTag: 'NEW DROP',
+      featured: true,
+      category: {
+        id: 0,
+        name: catName,
+        slug: catSlug,
+        description: null,
+        imageUrl: null,
+        displayOrder: 99
+      },
+      brand: {
+        id: 0,
+        name: brandName,
+        slug: brandSlug,
+        originCountry: 'MX',
+        featured: true
+      },
+      images: frontUrl
+        ? [{ imageUrl: frontUrl, altText: `Frente ${title}`, sortOrder: 0, primaryImage: true }]
+        : [],
+      itemKind: row.itemKind === 'accessory' ? 'accessory' : 'garment',
+      accessoryGroup: row.accessoryGroup || null,
+      gridThumbUrl: row.gridThumbUrl || null
+    };
+  }
+
+  /**
+   * Loads the full multi-image ProductDetail (front, back, details, description, measurements)
+   * on-demand when a customer opens QuickView for a custom garment.
+   */
+  loadFullProductDetail(sku: string): Observable<ProductDetail | null> {
+    const cleanSku = (sku || '').trim();
+    if (!cleanSku) return of(null);
+
+    const ov = this.overrides()[cleanSku];
+    const cached = this.fullDetailCache.get(cleanSku);
+    if (cached) {
+      return of(this.applyOverride(cached, ov));
+    }
+
+    const fallback = FALLBACK_PRODUCTS.find((p) => p.sku === cleanSku);
+    if (fallback) {
+      return of(this.applyOverride(fallback, ov));
+    }
+
+    const url = `${this.tableUrl}?sku=eq.${encodeURIComponent(cleanSku)}&select=custom_product_json&limit=1`;
+    return this.http.get<{ custom_product_json: ProductDetail | null }[]>(url, { headers: this.readHeaders() }).pipe(
+      timeout(15000),
+      map((rows) => {
+        const prod = rows?.[0]?.custom_product_json;
+        if (!prod || !prod.sku) return null;
+        this.fullDetailCache.set(cleanSku, prod);
+        return this.applyOverride(prod, this.overrides()[cleanSku]);
+      }),
+      catchError(() => of(null))
+    );
   }
 
   saveAdminOptions(
@@ -300,8 +474,9 @@ export class CustomCatalogService {
 
     const nextCustom = [product, ...prevCustom.filter((p) => p.sku !== product.sku)];
     const nextHidden = prevHidden.filter((s) => s !== product.sku);
+    this.fullDetailCache.set(product.sku, product);
     this.customProducts.set(nextCustom);
-    this.saveToStorage(nextCustom);
+    this.persistSummariesIdb(nextCustom);
     if (nextHidden.length !== prevHidden.length) {
       this.hiddenSkus.set(nextHidden);
       this.saveHiddenSkus(nextHidden);
@@ -331,8 +506,9 @@ export class CustomCatalogService {
       },
       () => {
         // Roll back immediately on failure so no ghost garment appears and disappears later
+        this.fullDetailCache.delete(product.sku);
         this.customProducts.set(prevCustom);
-        this.saveToStorage(prevCustom);
+        this.persistSummariesIdb(prevCustom);
         this.hiddenSkus.set(prevHidden);
         this.saveHiddenSkus(prevHidden);
       }
@@ -346,8 +522,9 @@ export class CustomCatalogService {
 
     if (isCustom) {
       const next = prevCustom.filter((p) => p.id !== id);
+      this.fullDetailCache.delete(sku);
       this.customProducts.set(next);
-      this.saveToStorage(next);
+      this.persistSummariesIdb(next);
     } else {
       const nextHidden = Array.from(new Set([...prevHidden, sku]));
       this.hiddenSkus.set(nextHidden);

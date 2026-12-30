@@ -16,13 +16,19 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- FIXED GPU-ACCELERATED BACKGROUND LAYER (ANIMATED PRESETS / CUSTOM GIF / IMAGE) -->
+    <!-- FIXED GPU-ACCELERATED BACKGROUND LAYER (VOLUMETRIC SMOKE / STUDIO / CUSTOM GIF / IMAGE) -->
     @if (theme.theme() === 'vapor' || theme.theme() === 'studio' || (theme.theme() === 'custom' && theme.hasCustomBackground())) {
       <div class="doco-bg-layer" [attr.data-mode]="theme.theme()" aria-hidden="true">
         @if (theme.theme() === 'vapor') {
-          <div class="doco-bg-vapor"></div>
+          <div class="doco-bg-vapor">
+            <div class="vapor-layer vapor-layer--a"></div>
+            <div class="vapor-layer vapor-layer--b"></div>
+          </div>
         } @else if (theme.theme() === 'studio') {
-          <div class="doco-bg-studio"></div>
+          <div class="doco-bg-studio">
+            <div class="studio-layer studio-layer--a"></div>
+            <div class="studio-layer studio-layer--b"></div>
+          </div>
         } @else if (theme.theme() === 'custom' && theme.hasCustomBackground()) {
           <img
             [src]="theme.siteBackground().customUrl"
@@ -70,41 +76,100 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
       overflow: hidden;
       pointer-events: none;
       transform: translateZ(0);
+      backface-visibility: hidden;
     }
 
+    /* DRAMATIC 2-LAYER VOLUMETRIC SMOKE (GPU-ONLY 60FPS) */
     .doco-bg-vapor {
       position: absolute;
-      inset: -12%;
-      background:
-        radial-gradient(50% 45% at 22% 28%, rgba(120, 120, 130, 0.24) 0%, transparent 72%),
-        radial-gradient(55% 50% at 78% 72%, rgba(90, 90, 100, 0.22) 0%, transparent 70%),
-        radial-gradient(45% 40% at 62% 22%, rgba(255, 255, 255, 0.08) 0%, transparent 65%),
-        linear-gradient(160deg, #050507 0%, #101015 52%, #040406 100%);
-      animation: docoVaporDrift 18s ease-in-out infinite alternate;
-      will-change: transform;
+      inset: 0;
+      background: linear-gradient(160deg, #07080d 0%, #141722 52%, #08090e 100%);
+      overflow: hidden;
     }
 
-    .doco-bg-studio {
+    .vapor-layer {
       position: absolute;
-      inset: -12%;
-      background:
-        radial-gradient(52% 46% at 24% 20%, rgba(255, 255, 255, 0.95) 0%, transparent 70%),
-        radial-gradient(55% 50% at 80% 78%, rgba(185, 185, 194, 0.34) 0%, transparent 68%),
-        radial-gradient(48% 42% at 68% 24%, rgba(215, 215, 222, 0.28) 0%, transparent 66%),
-        linear-gradient(160deg, #f3f3f5 0%, #e6e6eb 50%, #f6f6f7 100%);
-      animation: docoVaporDrift 20s ease-in-out infinite alternate;
+      inset: -25%;
       will-change: transform;
+      transform: translate3d(0, 0, 0);
     }
 
-    @keyframes docoVaporDrift {
+    .vapor-layer--a {
+      background:
+        radial-gradient(46% 40% at 24% 28%, rgba(226, 232, 245, 0.42) 0%, rgba(160, 170, 192, 0.18) 45%, transparent 72%),
+        radial-gradient(50% 44% at 78% 72%, rgba(205, 214, 232, 0.36) 0%, rgba(130, 140, 165, 0.15) 48%, transparent 72%),
+        radial-gradient(42% 36% at 62% 24%, rgba(255, 255, 255, 0.24) 0%, transparent 65%);
+      filter: blur(36px);
+      animation: docoVaporDriftA 11s ease-in-out infinite alternate;
+    }
+
+    .vapor-layer--b {
+      background:
+        radial-gradient(52% 34% at 72% 36%, rgba(195, 204, 224, 0.34) 0%, transparent 68%),
+        radial-gradient(48% 38% at 28% 76%, rgba(235, 240, 252, 0.28) 0%, transparent 66%);
+      filter: blur(44px);
+      animation: docoVaporDriftB 15s ease-in-out infinite alternate;
+    }
+
+    @keyframes docoVaporDriftA {
       0% {
-        transform: translate3d(-2%, -1.5%, 0) scale(1);
+        transform: translate3d(-6%, -4%, 0) scale(1);
       }
       50% {
-        transform: translate3d(2%, 1.5%, 0) scale(1.05);
+        transform: translate3d(5%, 3%, 0) scale(1.08);
       }
       100% {
-        transform: translate3d(-1.5%, 2%, 0) scale(1.03);
+        transform: translate3d(2%, -5%, 0) scale(1.03);
+      }
+    }
+
+    @keyframes docoVaporDriftB {
+      0% {
+        transform: translate3d(6%, 4%, 0) scale(1.04);
+      }
+      50% {
+        transform: translate3d(-5%, -2%, 0) scale(0.98);
+      }
+      100% {
+        transform: translate3d(-3%, 5%, 0) scale(1.07);
+      }
+    }
+
+    /* EDITORIAL LIGHT STUDIO HAZE (CLEARLY DISTINCT FROM FLAT WHITE) */
+    .doco-bg-studio {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(155deg, #e6e8ee 0%, #d8dce6 52%, #eceef3 100%);
+      overflow: hidden;
+    }
+
+    .studio-layer {
+      position: absolute;
+      inset: -25%;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .studio-layer--a {
+      background:
+        radial-gradient(48% 42% at 22% 20%, rgba(255, 255, 255, 0.96) 0%, transparent 68%),
+        radial-gradient(50% 44% at 78% 76%, rgba(125, 134, 152, 0.34) 0%, transparent 70%);
+      filter: blur(34px);
+      animation: docoVaporDriftA 13s ease-in-out infinite alternate;
+    }
+
+    .studio-layer--b {
+      background:
+        radial-gradient(46% 38% at 74% 24%, rgba(145, 154, 174, 0.28) 0%, transparent 66%),
+        radial-gradient(44% 38% at 26% 78%, rgba(255, 255, 255, 0.88) 0%, transparent 68%);
+      filter: blur(42px);
+      animation: docoVaporDriftB 17s ease-in-out infinite alternate;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .vapor-layer,
+      .studio-layer {
+        animation: none;
       }
     }
 

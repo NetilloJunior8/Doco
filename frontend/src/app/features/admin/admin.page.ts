@@ -1265,6 +1265,20 @@ export class AdminPageComponent implements OnInit {
   protected saveSiteBackground(): void {
     if (!this.auth.isAdmin()) return;
     const rawUrl = this.bgCustomUrl.trim();
+    const lowerUrl = rawUrl.toLowerCase();
+    if (
+      rawUrl &&
+      !(
+        rawUrl.startsWith('https://') ||
+        rawUrl.startsWith('http://') ||
+        (lowerUrl.startsWith('data:image/') && !lowerUrl.startsWith('data:image/svg')) ||
+        rawUrl.startsWith('/assets/')
+      )
+    ) {
+      this.bgFeedbackIsError.set(true);
+      this.bgFeedback.set('URL de fondo no válida. Usa https://, imagen JPG/PNG/WEBP o GIF (no SVG).');
+      return;
+    }
     const mode = this.bgDraftMode();
     if (mode === 'custom' && !rawUrl) {
       this.bgFeedbackIsError.set(true);
@@ -1364,6 +1378,10 @@ export class AdminPageComponent implements OnInit {
 
     for (const file of toProcess) {
       const mime = (file.type || '').toLowerCase();
+      if (mime.includes('svg') || /\.svgz?$/i.test(file.name)) {
+        failedReasons.push(`${file.name}: por seguridad no se permiten archivos SVG.`);
+        continue;
+      }
       const validType = mime ? ALLOWED_IMAGE_TYPES.has(mime) : ALLOWED_IMAGE_EXT.test(file.name);
       if (!validType) {
         failedReasons.push(`${file.name}: formato no soportado (usa JPG, PNG, WEBP o AVIF).`);
@@ -1373,7 +1391,8 @@ export class AdminPageComponent implements OnInit {
         failedReasons.push(`${file.name}: supera el máximo de 30 MB.`);
         continue;
       }
-      const dataUrl = await this.compressImage(file);
+      const isDetailSlot = currentCount + compressed.length >= 1;
+      const dataUrl = await this.compressImage(file, isDetailSlot);
       if (dataUrl) {
         compressed.push(dataUrl);
       } else {
@@ -1588,7 +1607,19 @@ export class AdminPageComponent implements OnInit {
 
     const photos = [...this.uploadedImages()];
     if (photos.length === 0 && this.imageUrl.trim()) {
-      photos.push(this.imageUrl.trim());
+      const rawImgUrl = this.imageUrl.trim();
+      const lowerImg = rawImgUrl.toLowerCase();
+      const isSafeImg =
+        rawImgUrl.startsWith('https://') ||
+        rawImgUrl.startsWith('http://') ||
+        rawImgUrl.startsWith('/assets/') ||
+        (lowerImg.startsWith('data:image/') && !lowerImg.startsWith('data:image/svg'));
+      if (!isSafeImg) {
+        this.feedbackIsError.set(true);
+        this.feedback.set('URL de imagen no válida. Usa https://, /assets/ o sube la foto directamente.');
+        return;
+      }
+      photos.push(rawImgUrl);
     }
     if (photos.length === 0) {
       this.feedbackIsError.set(true);
@@ -1639,7 +1670,7 @@ export class AdminPageComponent implements OnInit {
       name: cleanCatName,
       slug: toSlug(cleanCatName),
       description: cleanCatName,
-      imageUrl: photos[0],
+      imageUrl: null,
       displayOrder: 99
     };
 
@@ -1671,48 +1702,54 @@ export class AdminPageComponent implements OnInit {
     const encodedSizes = encodeSizeOptions(allSizes, availSizes);
     const computedStock = availSizes.length === 0 ? 0 : Math.max(0, Number(this.stock) || 0);
 
-    const newProduct: ProductDetail = {
-      id: Date.now(),
-      sku: cleanSku,
-      title: cleanTitle,
-      slug,
-      description: cleanDesc,
-      priceMxn: Math.max(0, Number(this.priceMxn) || 0),
-      compareAtPriceMxn: null,
-      sizeLabel: encodedSizes,
-      measurements: sanitize(this.measurements) || 'Verificadas por Thedocoo',
-      styleEra: cleanEra as StyleEra,
-      conditionGrade: cleanCondition as GarmentCondition,
-      stock: computedStock,
-      dropTag: 'NEW DROP',
-      featured: true,
-      category: cat,
-      brand: br,
-      images,
-      itemKind: this.itemKind(),
-      accessoryGroup: cleanAccGroup || null
-    };
+    this.saving.set(true);
+    this.feedbackIsError.set(false);
+    this.feedback.set(`Publicando ${cleanSku} en Supabase...`);
+    void this.buildGridThumb(photos[0]).then((gridThumbUrl) => {
+      const newProduct: ProductDetail = {
+        id: Date.now(),
+        sku: cleanSku,
+        title: cleanTitle,
+        slug,
+        description: cleanDesc,
+        priceMxn: Math.max(0, Number(this.priceMxn) || 0),
+        compareAtPriceMxn: null,
+        sizeLabel: encodedSizes,
+        measurements: sanitize(this.measurements) || 'Verificadas por Thedocoo',
+        styleEra: cleanEra as StyleEra,
+        conditionGrade: cleanCondition as GarmentCondition,
+        stock: computedStock,
+        dropTag: 'NEW DROP',
+        featured: true,
+        category: cat,
+        brand: br,
+        images,
+        itemKind: this.itemKind(),
+        accessoryGroup: cleanAccGroup || null,
+        gridThumbUrl
+      };
 
-    this.customCatalog.addProduct(newProduct, (synced, msg) => {
-      this.saving.set(false);
-      this.feedbackIsError.set(!synced);
-      this.feedback.set(msg);
+      this.customCatalog.addProduct(newProduct, (synced, msg) => {
+        this.saving.set(false);
+        this.feedbackIsError.set(!synced);
+        this.feedback.set(msg);
 
-      if (synced) {
-        // Only clear the form once Supabase confirms the item is permanently stored
-        this.sku = '';
-        this.title = '';
-        this.description = '';
-        this.imageUrl = '';
-        this.customSizeInput = '';
-        this.uploadedImages.set([]);
-        this.applyNewSizePreset(this.itemKind() === 'accessory' ? 'unitalla' : 'clothing');
+        if (synced) {
+          // Only clear the form once Supabase confirms the item is permanently stored
+          this.sku = '';
+          this.title = '';
+          this.description = '';
+          this.imageUrl = '';
+          this.customSizeInput = '';
+          this.uploadedImages.set([]);
+          this.applyNewSizePreset(this.itemKind() === 'accessory' ? 'unitalla' : 'clothing');
 
-        // Save any newly typed custom options sequentially after the item write succeeds
-        if (optionsChanged) {
-          this.customCatalog.saveAdminOptions(nextOpts);
+          // Save any newly typed custom options sequentially after the item write succeeds
+          if (optionsChanged) {
+            this.customCatalog.saveAdminOptions(nextOpts);
+          }
         }
-      }
+      });
     });
   }
 
@@ -1778,7 +1815,52 @@ export class AdminPageComponent implements OnInit {
    *   square at 74% fill (exact archive scale), and encoded as native WebP (~40-85 KB)
    *   or quantized alpha PNG-8 via upng-js (~80-150 KB on Safari/iOS).
    */
-  private compressImage(file: File): Promise<string | null> {
+  private buildGridThumb(srcUrl: string): Promise<string | null> {
+    return new Promise((resolve) => {
+      if (!srcUrl || (!srcUrl.startsWith('data:image/') && !srcUrl.startsWith('blob:'))) {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const size = 420;
+          const scale = Math.min(1, size / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+          const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
+
+          if (srcUrl.startsWith('data:image/jpeg')) {
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+            return;
+          }
+          const webp = canvas.toDataURL('image/webp', 0.78);
+          if (webp.startsWith('data:image/webp')) {
+            resolve(webp);
+            return;
+          }
+          const compactPng = await this.encodeCompactAlphaPng(canvas, 128);
+          resolve(compactPng || null);
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = srcUrl;
+    });
+  }
+
+  private compressImage(file: File, isDetailSlot = false): Promise<string | null> {
     return new Promise((resolve) => {
       const objectUrl = URL.createObjectURL(file);
       const cleanup = () => {
@@ -1901,7 +1983,8 @@ export class AdminPageComponent implements OnInit {
             return outCanvas;
           };
 
-          const outCanvas = renderNormalized(760);
+          const targetCanvasSize = isDetailSlot ? 640 : 760;
+          const outCanvas = renderNormalized(targetCanvasSize);
           if (!outCanvas) {
             resolve(null);
             return;
@@ -1917,8 +2000,9 @@ export class AdminPageComponent implements OnInit {
             return;
           }
 
-          // Safari / iOS fallback: compact quantized PNG-8 with full alpha (~80-150 KB)
-          const encodedPng = await this.encodeCompactAlphaPng(outCanvas, 192);
+          // Safari / iOS fallback: lighter detail shots (640px/128 colors) and crisp front shots
+          const safariColors = isDetailSlot ? 128 : 192;
+          const encodedPng = await this.encodeCompactAlphaPng(outCanvas, safariColors);
           if (encodedPng && encodedPng.length <= 210_000) {
             resolve(encodedPng);
             return;
