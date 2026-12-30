@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { ArchiveViewService } from './core/services/archive-view.service';
 import { ThemeService } from './core/services/theme.service';
 import { DocoCartDrawerComponent } from './shared/components/doco-cart-drawer.component';
 import { DocoNavbarComponent } from './shared/components/doco-navbar.component';
@@ -16,8 +17,8 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- FIXED GPU-ACCELERATED BACKGROUND LAYER (VOLUMETRIC SMOKE / STUDIO / CUSTOM GIF / IMAGE) -->
-    @if (theme.theme() === 'vapor' || theme.theme() === 'studio' || (theme.theme() === 'custom' && theme.hasCustomBackground())) {
+    <!-- FIXED GPU-ACCELERATED BACKGROUND LAYER FOR CATALOG (VOLUMETRIC SMOKE / STUDIO) -->
+    @if (theme.theme() === 'vapor' || theme.theme() === 'studio') {
       <div class="doco-bg-layer" [attr.data-mode]="theme.theme()" aria-hidden="true">
         @if (theme.theme() === 'vapor') {
           <div class="doco-bg-vapor">
@@ -29,24 +30,14 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
             <div class="studio-layer studio-layer--a"></div>
             <div class="studio-layer studio-layer--b"></div>
           </div>
-        } @else if (theme.theme() === 'custom' && theme.hasCustomBackground()) {
-          <img
-            [src]="theme.siteBackground().customUrl"
-            alt=""
-            class="doco-bg-media"
-            decoding="async"
-          />
-          <div
-            class="doco-bg-scrim"
-            [class.is-light]="theme.siteBackground().customContrast === 'light'"
-            [style.opacity]="theme.siteBackground().overlayOpacity"
-          ></div>
         }
       </div>
     }
 
-    <doco-navbar />
-    <main class="main-stage">
+    @if (showNavbar()) {
+      <doco-navbar />
+    }
+    <main class="main-stage" [class.no-nav]="!showNavbar()">
       <router-outlet />
     </main>
     <doco-cart-drawer />
@@ -64,8 +55,7 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
     }
 
     :host-context([data-bg-mode='vapor']),
-    :host-context([data-bg-mode='studio']),
-    :host-context([data-bg-mode='custom']) {
+    :host-context([data-bg-mode='studio']) {
       background: transparent;
     }
 
@@ -112,30 +102,18 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
     }
 
     @keyframes docoVaporDriftA {
-      0% {
-        transform: translate3d(-6%, -4%, 0) scale(1);
-      }
-      50% {
-        transform: translate3d(5%, 3%, 0) scale(1.08);
-      }
-      100% {
-        transform: translate3d(2%, -5%, 0) scale(1.03);
-      }
+      0% { transform: translate3d(-6%, -4%, 0) scale(1); }
+      50% { transform: translate3d(5%, 3%, 0) scale(1.08); }
+      100% { transform: translate3d(2%, -5%, 0) scale(1.03); }
     }
 
     @keyframes docoVaporDriftB {
-      0% {
-        transform: translate3d(6%, 4%, 0) scale(1.04);
-      }
-      50% {
-        transform: translate3d(-5%, -2%, 0) scale(0.98);
-      }
-      100% {
-        transform: translate3d(-3%, 5%, 0) scale(1.07);
-      }
+      0% { transform: translate3d(6%, 4%, 0) scale(1.04); }
+      50% { transform: translate3d(-5%, -2%, 0) scale(0.98); }
+      100% { transform: translate3d(-3%, 5%, 0) scale(1.07); }
     }
 
-    /* EDITORIAL LIGHT STUDIO HAZE (CLEARLY DISTINCT FROM FLAT WHITE) */
+    /* EDITORIAL LIGHT STUDIO HAZE */
     .doco-bg-studio {
       position: absolute;
       inset: 0;
@@ -173,26 +151,6 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
       }
     }
 
-    .doco-bg-media {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-      display: block;
-    }
-
-    .doco-bg-scrim {
-      position: absolute;
-      inset: 0;
-      background: #000000;
-    }
-
-    .doco-bg-scrim.is-light {
-      background: #ffffff;
-    }
-
     .main-stage {
       position: relative;
       z-index: 1;
@@ -202,8 +160,28 @@ import { DocoQuickViewComponent } from './shared/components/doco-quick-view.comp
       display: flex;
       flex-direction: column;
     }
+
+    .main-stage.no-nav {
+      padding-top: 0;
+    }
   `]
 })
 export class AppComponent {
   readonly theme = inject(ThemeService);
+  private readonly archiveView = inject(ArchiveViewService);
+  private readonly router = inject(Router);
+  private readonly currentUrl = signal(this.router.url || '/');
+
+  readonly showNavbar = computed(() => {
+    const path = (this.currentUrl() || '/').split('?')[0].split('#')[0];
+    return !((path === '' || path === '/') && this.archiveView.isIntroOpen());
+  });
+
+  constructor() {
+    this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) {
+        this.currentUrl.set(e.urlAfterRedirects || e.url);
+      }
+    });
+  }
 }

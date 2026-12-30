@@ -105,12 +105,12 @@ const MAX_CUSTOM_ITEMS = 250;
         </div>
       </div>
 
-      <!-- SITE BACKGROUND / GIF / IMAGE MANAGER -->
+      <!-- INTRO BACKGROUND (GIF / IMAGE) & CATALOG THEME MANAGER -->
       <section class="admin-card bg-manager-card font-mono">
         <div class="bg-manager-head">
           <div>
-            <h2 class="section-sub">+ FONDO DE LA PÁGINA (GIF, IMAGEN O TEMA ANIMADO)</h2>
-            <p class="inv-sub">Elige un fondo predeterminado o sube un GIF animado / imagen propia para todos los visitantes.</p>
+            <h2 class="section-sub">+ FONDO DE LA INTRO (GIF / IMAGEN) Y TEMA DEL CATÁLOGO</h2>
+            <p class="inv-sub">El GIF o imagen subida sale SOLO en la portada de entrada (detrás del logo). El tema (Dark / White / Humo / Estudio) aplica al catálogo.</p>
           </div>
           <button
             type="button"
@@ -123,12 +123,12 @@ const MAX_CUSTOM_ITEMS = 250;
 
         @if (bgPanelOpen()) {
           <div class="bg-manager-body">
+            <span class="opt-block-label">TEMA DEL CATÁLOGO (DESPUÉS DE ENTRAR)</span>
             <div class="bg-mode-pills">
               <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'dark'" [class.is-agotada]="bgDraftMode() !== 'dark'" (click)="setBgDraftMode('dark')">DARK</button>
               <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'light'" [class.is-agotada]="bgDraftMode() !== 'light'" (click)="setBgDraftMode('light')">WHITE</button>
               <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'vapor'" [class.is-agotada]="bgDraftMode() !== 'vapor'" (click)="setBgDraftMode('vapor')">HUMO ANIMADO</button>
               <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'studio'" [class.is-agotada]="bgDraftMode() !== 'studio'" (click)="setBgDraftMode('studio')">ESTUDIO CLARO</button>
-              <button type="button" class="size-toggle-btn" [class.is-available]="bgDraftMode() === 'custom'" [class.is-agotada]="bgDraftMode() !== 'custom'" (click)="setBgDraftMode('custom')">GIF / IMAGEN</button>
             </div>
 
             <div class="grid-2">
@@ -574,6 +574,16 @@ const MAX_CUSTOM_ITEMS = 250;
                         [title]="isSizeEnabled(item, sz) ? 'Talla ' + sz + ' disponible (clic para agotar)' : 'Talla ' + sz + ' agotada (clic para activar)'"
                       >
                         {{ sz }}
+                      </button>
+                    }
+                    @if (!isClothingStandardSizes(item)) {
+                      <button
+                        type="button"
+                        class="preset-mini-btn"
+                        (click)="applyClothingSizesToItem(item, priceInput.value)"
+                        title="Restablecer esta prenda a tallas de ropa XS–XXL"
+                      >
+                        XS-XXL
                       </button>
                     }
                     @if (isInventoryPants(item)) {
@@ -1282,10 +1292,8 @@ export class AdminPageComponent implements OnInit {
     }
   }
 
-  protected onBgUrlChanged(url: string): void {
-    if ((url || '').trim()) {
-      this.bgDraftMode.set('custom');
-    }
+  protected onBgUrlChanged(_url: string): void {
+    // Custom GIF/image applies exclusively to the Intro screen; keep catalog theme separate
   }
 
   protected onBgOpacityInput(event: Event): void {
@@ -1315,9 +1323,8 @@ export class AdminPageComponent implements OnInit {
       const reader = new FileReader();
       reader.onload = () => {
         this.bgCustomUrl = String(reader.result || '');
-        this.bgDraftMode.set('custom');
         this.bgFeedbackIsError.set(false);
-        this.bgFeedback.set(`GIF animado listo (${Math.round(file.size / 1024)} KB). Pulsa GUARDAR FONDO EN VIVO.`);
+        this.bgFeedback.set(`GIF animado listo para la INTRO (${Math.round(file.size / 1024)} KB). Pulsa GUARDAR FONDO EN VIVO.`);
       };
       reader.onerror = () => {
         this.bgFeedbackIsError.set(true);
@@ -1336,9 +1343,8 @@ export class AdminPageComponent implements OnInit {
       this.bgFeedback.set('No se pudo procesar la imagen de fondo.');
     } else {
       this.bgCustomUrl = optimized;
-      this.bgDraftMode.set('custom');
       this.bgFeedbackIsError.set(false);
-      this.bgFeedback.set(`Imagen de fondo lista (${Math.round(optimized.length / 1024)} KB). Pulsa GUARDAR FONDO EN VIVO.`);
+      this.bgFeedback.set(`Imagen de portada lista para la INTRO (${Math.round(optimized.length / 1024)} KB). Pulsa GUARDAR FONDO EN VIVO.`);
     }
     input.value = '';
   }
@@ -1360,14 +1366,12 @@ export class AdminPageComponent implements OnInit {
       this.bgFeedback.set('URL de fondo no válida. Usa https://, imagen JPG/PNG/WEBP o GIF (no SVG).');
       return;
     }
-    const mode = this.bgDraftMode();
-    if (mode === 'custom' && !rawUrl) {
-      this.bgFeedbackIsError.set(true);
-      this.bgFeedback.set('Sube un GIF / imagen o pega una URL antes de guardar.');
-      return;
-    }
+    const rawMode = this.bgDraftMode();
+    const safeCatalogMode: DocoTheme =
+      rawMode === 'custom' ? (this.bgContrast() === 'light' ? 'light' : 'dark') : rawMode;
+    this.bgDraftMode.set(safeCatalogMode);
     const cfg: SiteBackgroundConfig = {
-      defaultMode: mode,
+      defaultMode: safeCatalogMode,
       customUrl: rawUrl,
       customContrast: this.bgContrast(),
       overlayOpacity: this.bgOverlayOpacity()
@@ -1548,6 +1552,28 @@ export class AdminPageComponent implements OnInit {
         : `Activando talla ${sz} de ${item.sku} en Supabase...`
     );
 
+    this.customCatalog.setOverride(
+      item.sku,
+      { stock: nextStock, priceMxn, sizeLabel: encoded },
+      (synced, msg) => {
+        this.inventoryFeedbackIsError.set(!synced);
+        this.inventoryFeedback.set(msg);
+      }
+    );
+  }
+
+  protected isClothingStandardSizes(item: ProductDetail): boolean {
+    const all = this.getItemAllSizes(item);
+    return all.length === STANDARD_SIZES.length && STANDARD_SIZES.every((s, idx) => all[idx] === s);
+  }
+
+  protected applyClothingSizesToItem(item: ProductDetail, rawPrice: string): void {
+    if (!this.auth.isAdmin()) return;
+    const encoded = encodeSizeOptions(STANDARD_SIZES, STANDARD_SIZES);
+    const priceMxn = Math.max(0, Number(rawPrice) || item.priceMxn || 0);
+    const nextStock = item.stock === 0 ? 1 : item.stock;
+    this.inventoryFeedbackIsError.set(false);
+    this.inventoryFeedback.set(`Restableciendo tallas de ropa XS–XXL en ${item.sku}...`);
     this.customCatalog.setOverride(
       item.sku,
       { stock: nextStock, priceMxn, sizeLabel: encoded },

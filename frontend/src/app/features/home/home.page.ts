@@ -42,9 +42,16 @@ interface GridEntry {
         class="yeezy-intro"
         [class.is-rippling]="rippleActive()"
         [class.is-leaving]="introLeaving()"
+        [class.has-intro-media]="theme.hasCustomBackground()"
+        [class.intro-force-dark]="theme.hasCustomBackground() && theme.siteBackground().customContrast === 'dark'"
+        [class.intro-force-light]="theme.hasCustomBackground() && theme.siteBackground().customContrast === 'light'"
         role="dialog"
         aria-label="Portada de introducción Thedocoo"
       >
+        @if (theme.hasCustomBackground()) {
+          <img [src]="theme.siteBackground().customUrl" alt="" class="intro-bg-media" decoding="async" />
+          <div class="intro-bg-scrim" [class.is-light]="theme.siteBackground().customContrast === 'light'" [style.opacity]="theme.siteBackground().overlayOpacity"></div>
+        }
         <div class="intro-box">
           <!-- User clicks directly on the logo to enter (pure logo liquid water shimmer & blink) -->
           <div
@@ -292,15 +299,23 @@ interface GridEntry {
       touch-action: none;
     }
 
-    :host-context([data-bg-mode='vapor']) .yeezy-intro,
-    :host-context([data-bg-mode='custom']) .yeezy-intro {
+    :host-context([data-bg-mode='vapor']) .yeezy-intro {
       background: rgba(9, 10, 15, 0.22);
     }
 
-    :host-context([data-bg-mode='studio']) .yeezy-intro,
-    :host-context([data-bg-mode='custom'][data-theme='light']) .yeezy-intro {
+    :host-context([data-bg-mode='studio']) .yeezy-intro {
       background: rgba(240, 242, 246, 0.22);
     }
+
+    .yeezy-intro.has-intro-media { background: #050507; }
+    .yeezy-intro.has-intro-media.intro-force-light { background: #f4f4f6; }
+    .intro-bg-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; z-index: 0; }
+    .intro-bg-scrim { position: absolute; inset: 0; background: #000; pointer-events: none; z-index: 1; }
+    .intro-bg-scrim.is-light { background: #fff; }
+    .intro-force-dark .intro-logo-img--for-dark, .intro-force-light .intro-logo-img--for-light { display: block !important; }
+    .intro-force-dark .intro-logo-img--for-light, .intro-force-light .intro-logo-img--for-dark { display: none !important; }
+    .intro-force-dark .intro-tagline, .intro-force-dark .intro-hint { color: #fff; }
+    .intro-force-light .intro-tagline, .intro-force-light .intro-hint { color: #000; }
 
     .yeezy-intro.is-leaving {
       animation: introFadeOut 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;

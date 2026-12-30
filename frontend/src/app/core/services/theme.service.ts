@@ -75,7 +75,7 @@ export class ThemeService {
 
   selectBackground(mode: DocoTheme): void {
     const safeMode: DocoTheme =
-      mode === 'custom' && !this.hasCustomBackground() ? 'dark' : VALID_MODES.has(mode) ? mode : 'dark';
+      mode === 'custom' ? (this.siteConfigSignal().customContrast === 'light' ? 'light' : 'dark') : VALID_MODES.has(mode) ? mode : 'dark';
     this.themeSignal.set(safeMode);
     this.applyThemeToDom(safeMode, true);
   }
@@ -109,12 +109,13 @@ export class ThemeService {
     const adminChangedDefault = !!prevHash && prevHash !== defaultHash;
     if (forcePreview || !userOverrode || adminChangedDefault) {
       const target: DocoTheme =
-        clean.defaultMode === 'custom' && !clean.customUrl.trim() ? 'dark' : clean.defaultMode;
+        clean.defaultMode === 'custom' ? (clean.customContrast === 'light' ? 'light' : 'dark') : clean.defaultMode;
       this.themeSignal.set(target);
       this.applyThemeToDom(target, false);
-    } else if (this.themeSignal() === 'custom' && !clean.customUrl.trim()) {
-      this.themeSignal.set('dark');
-      this.applyThemeToDom('dark', false);
+    } else if (this.themeSignal() === 'custom') {
+      const fallback: DocoTheme = clean.customContrast === 'light' ? 'light' : 'dark';
+      this.themeSignal.set(fallback);
+      this.applyThemeToDom(fallback, false);
     } else {
       // Refresh contrast attribute in case customContrast changed
       this.applyThemeToDom(this.themeSignal(), false);
@@ -186,7 +187,7 @@ export class ThemeService {
     try {
       const savedMode = localStorage.getItem(BG_MODE_STORAGE_KEY) as DocoTheme | null;
       if (savedMode && VALID_MODES.has(savedMode)) {
-        return savedMode;
+        return savedMode === 'custom' ? (this.siteConfigSignal().customContrast === 'light' ? 'light' : 'dark') : savedMode;
       }
       const savedLegacy = localStorage.getItem(THEME_STORAGE_KEY);
       if (savedLegacy === 'light' || savedLegacy === 'dark') {

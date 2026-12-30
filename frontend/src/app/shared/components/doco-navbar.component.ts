@@ -114,16 +114,6 @@ import { DocoTheme, ThemeService } from '../../core/services/theme.service';
                 >
                   ESTUDIO CLARO
                 </button>
-                @if (theme.hasCustomBackground()) {
-                  <button
-                    type="button"
-                    class="bg-opt"
-                    [class.is-active]="theme.theme() === 'custom'"
-                    (click)="pickBg('custom')"
-                  >
-                    FONDO THEDOCOO
-                  </button>
-                }
               </div>
             }
           </div>
